@@ -18,7 +18,8 @@ per item, in this order.
 ## Data and pipeline
 
 6. Move the quarterly SQL into a dbt-duckdb project with schema tests
-   (not null, unique quarter, accepted ranges, three months per quarter).
+   (not null, unique quarter, accepted ranges, three months per quarter)
+   (done).
 7. Byte-identical rebuilds of the same quarter.
 8. Fetch quarterly history in one query per series; report the timing
    change from the benchmark.

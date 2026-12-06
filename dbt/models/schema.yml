@@ -1,0 +1,85 @@
+version: 2
+
+# Plausible ranges per series. They are wide on purpose: they catch a unit
+# mix-up (thousands for millions, a percent typed as a ratio) or a broken
+# download, not an unusual quarter. Observed in the 2018-2026 extract:
+#   AMTMNO      362,308 to 685,447 ($ millions a month)  -> 200,000 to 1,000,000
+#   ISRATIO     1.26 to 1.74 (months of sales)           -> 1.0 to 2.0
+#   RETAILIRSA  1.10 to 1.68 (months of sales)           -> 0.8 to 2.0
+#   TSIFRGHT    123.7 to 140.6 (index, 2000 = 100)       -> 50 to 250
+#   GSCPI       -1.56 to 4.43 (standard deviations)      -> -5 to 5
+
+models:
+  - name: stg_monthly
+    description: One row per series and month from data/extract/monthly.csv.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [series_id, month]
+    columns:
+      - name: series_id
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [AMTMNO, ISRATIO, RETAILIRSA, TSIFRGHT, GSCPI]
+      - name: month
+        data_tests:
+          - not_null
+      - name: value
+        data_tests:
+          - not_null
+          - value_in_range_for_series: {arguments: {series_id: AMTMNO, min_value: 200000, max_value: 1000000}}
+          - value_in_range_for_series: {arguments: {series_id: ISRATIO, min_value: 1.0, max_value: 2.0}}
+          - value_in_range_for_series: {arguments: {series_id: RETAILIRSA, min_value: 0.8, max_value: 2.0}}
+          - value_in_range_for_series: {arguments: {series_id: TSIFRGHT, min_value: 50, max_value: 250}}
+          - value_in_range_for_series: {arguments: {series_id: GSCPI, min_value: -5, max_value: 5}}
+
+  - name: quarterly
+    description: >
+      Quarter average of each series for complete quarters only, with the
+      change on the previous quarter and on the same quarter a year earlier.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [series_id, quarter]
+      - three_months_per_quarter:
+          arguments:
+            monthly: ref('stg_monthly')
+    columns:
+      - name: series_id
+        data_tests: [not_null]
+      - name: quarter
+        data_tests: [not_null]
+      - name: qtr
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: qidx
+        data_tests: [not_null]
+      - name: avg_value
+        data_tests:
+          - not_null
+          - value_in_range_for_series: {arguments: {series_id: AMTMNO, min_value: 200000, max_value: 1000000}}
+          - value_in_range_for_series: {arguments: {series_id: ISRATIO, min_value: 1.0, max_value: 2.0}}
+          - value_in_range_for_series: {arguments: {series_id: RETAILIRSA, min_value: 0.8, max_value: 2.0}}
+          - value_in_range_for_series: {arguments: {series_id: TSIFRGHT, min_value: 50, max_value: 250}}
+          - value_in_range_for_series: {arguments: {series_id: GSCPI, min_value: -5, max_value: 5}}
+
+  - name: quarter_coverage
+    description: Months present in each quarter, including incomplete ones.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [series_id, quarter]
+    columns:
+      - name: n_months
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3]
+                quote: false

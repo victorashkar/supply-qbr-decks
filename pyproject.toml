@@ -11,6 +11,8 @@ dependencies = [
     "python-pptx>=1.0",
     "duckdb>=1.0",
     "pandas>=2.0",
+    "dbt-core>=1.10",
+    "dbt-duckdb>=1.9",
 ]
 
 [project.optional-dependencies]
@@ -22,8 +24,6 @@ supply-qbr = "supply_qbr.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-supply_qbr = ["sql/*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

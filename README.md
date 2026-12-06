@@ -27,7 +27,7 @@ in as pictures, numbers drift away from the source, and the wording of the
 story changes from quarter to quarter.
 
 This project makes the deck a build output. Every number on a slide comes
-from a SQL query over the downloaded data, every chart is a native editable
+from a dbt-built, tested SQL table over the downloaded data, every chart is a native editable
 PowerPoint chart, every slide has speaker notes that say how the figures
 were calculated, and a verifier fails the build if any figure on the slide
 does not match the data.
@@ -38,9 +38,15 @@ does not match the data.
    checksums, and write a small tidy extract (2018 onward) that is committed
    so everything runs offline. Sources, licences and the retrieval date are in
    [docs/DATA.md](docs/DATA.md).
-2. **Roll up** to quarters in DuckDB SQL: quarter average, change on the
-   previous quarter and on the same quarter a year earlier. A quarter with
-   fewer than three months of data is refused, not reported.
+2. **Roll up** to quarters in a dbt-duckdb project (`dbt/`): a staging
+   model over the extract, then quarter average, change on the previous
+   quarter and on the same quarter a year earlier. A quarter with fewer than
+   three months of data is refused, not reported. `dbt build` writes one
+   DuckDB file and runs 26 schema tests on it: not null, unique series and
+   month, unique series and quarter, known series codes, a plausible range
+   for each series (for example new orders $200bn to $1,000bn a month), and
+   a custom test that every reported quarter rests on exactly three months.
+   The deck builder opens that file read-only.
 3. **Findings**: rules with written thresholds turn the numbers into
    sentences, for example "rose/fell" only when new orders move by at least
    1 percent, otherwise "roughly flat". Four watch rules (stock building while
@@ -64,7 +70,7 @@ does not match the data.
 flowchart LR
     A[FRED CSV x4<br/>NY Fed GSCPI CSV] -->|scripts/fetch_data.py| B[data/raw/date<br/>+ manifest.json checksums]
     B -->|parse.py| C[data/extract/monthly.csv<br/>committed]
-    C -->|warehouse.py<br/>sql/quarterly.sql| D[(DuckDB<br/>quarterly view)]
+    C -->|dbt build<br/>dbt/models + 26 tests| D[(DuckDB file<br/>quarterly table)]
     D --> E[findings.py<br/>threshold rules]
     D --> F[content.py<br/>SlideContent]
     E --> F
@@ -80,14 +86,17 @@ flowchart LR
 | `parse.py` | FRED and GSCPI CSV files to (series, month, value) rows |
 | `fetch.py` | Download with checksums; write the trimmed extract and provenance |
 | `provenance.py` | Read and validate `provenance.json` (dates, row count, checksums) |
-| `warehouse.py`, `sql/quarterly.sql` | DuckDB quarterly rollup; refuses incomplete quarters |
+| `dbt/models/*.sql`, `dbt/models/schema.yml` | Staging and quarterly rollup models and their schema tests |
+| `dbt/tests/generic/*.sql` | Custom tests: unique column pairs, range per series, three months per quarter |
+| `dbt_build.py` | Runs `dbt build` and counts models built and dbt tests passed |
+| `warehouse.py` | Reads the dbt-built DuckDB file; refuses incomplete quarters |
 | `fmt.py` | The only place numbers are rounded and formatted for slides |
 | `findings.py` | Rules and thresholds that produce the sentences and the watch list |
 | `content.py` | What each slide says and shows, as plain data |
 | `template.py` | The 16:9 slide master, layout and fixed regions |
 | `render.py` | Draws content as native charts, tables, text and notes |
 | `verify.py` | Reopens a saved deck and checks it against the data |
-| `cli.py` | `supply-qbr build` and `supply-qbr verify` |
+| `cli.py` | `supply-qbr build`, `verify` and `dbt-report` |
 
 ## Results
 
@@ -100,16 +109,24 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 
 | Measure | Value |
 |---|---|
+| dbt tests passed on the extract | 26 of 26 (3 of 3 models built) |
 | Figures checked by the verifier | 167 of 167 match |
 | Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
 | Slides on the single master's layout | 7 of 7 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: load extract into DuckDB | 19.7 ms |
-| Median time: compute slide content | 91.4 ms |
-| Median time: write the .pptx | 38.2 ms |
-| Median time: reopen and verify | 174.2 ms |
-| Median total per deck | 325.5 ms |
-| Deck size | 67,354 bytes |
+| Median time: `dbt build` (models and tests) and open the file | 2,453.0 ms |
+| Median time: compute slide content | 12.1 ms |
+| Median time: write the .pptx | 41.1 ms |
+| Median time: reopen and verify | 35.1 ms |
+| Median total per deck | 2,545.8 ms |
+| Deck size | 67,358 bytes |
+
+Moving the rollup into dbt made the build slower overall: starting dbt in
+its own process and running 26 tests takes about 2.5 s, against 19.7 ms to
+load the CSV into an in-memory database before. Content and verify got
+faster (91.4 ms to 12.1 ms and 174.2 ms to 35.1 ms) because they now read
+a stored quarterly table instead of a view that was recomputed on every
+query.
 
 What the Q3 2026 deck says (from `artifacts/supply-qbr-2026Q3.pptx`):
 manufacturers' new orders averaged $668.8bn a month, up 1.2% on Q2 2026 and
@@ -134,9 +151,12 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 107 tests, offline
-supply-qbr build --quarter latest           # writes artifacts/supply-qbr-<quarter>.pptx and verifies it
+pytest -q                                   # 119 tests, offline
+supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
+dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
+supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
+supply-qbr build --db build/warehouse.duckdb           # build from that file without rerunning dbt
 python scripts/fetch_data.py                # optional: download fresh data (needs internet)
 python benchmarks/bench.py --runs 10
 ```
@@ -158,6 +178,11 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 - The verifier checks the deck against slide content computed by the same
   code, plus chart points straight from DuckDB. A wrong formula in the
   rollup itself is caught by the hand-checked unit tests, not by the verifier.
+- The dbt project is found next to `src/`, so the package must be installed
+  from this checkout (`pip install -e .`); a plain wheel install has no
+  `dbt/` folder.
+- The per-series ranges catch unit mistakes and broken downloads, not
+  unusual readings; a real but extreme month inside the range passes.
 - FRED series are revised after release. A deck reflects the data on the
   retrieval date in `data/extract/provenance.json`, not later revisions.
 - The findings rules describe what moved; they do not forecast and do not

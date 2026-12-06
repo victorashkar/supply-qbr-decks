@@ -6,6 +6,14 @@ at the first release.
 ## [Unreleased]
 
 ### Added
+- The quarterly rollup is now a dbt-duckdb project (dbt/): a staging model
+  over monthly.csv and quarterly and quarter coverage models, with 26 dbt
+  tests (not null, unique series and month, unique series and quarter,
+  known series, a plausible range for each series, and a custom test that
+  every reported quarter has three months). `supply-qbr build` and
+  `verify` run `dbt build` first and print how many dbt tests passed, or
+  read an already built file with `--db`; `supply-qbr dbt-report` prints
+  the counts from dbt's run_results.json. CI runs `dbt build`.
 - Method and sources slide: a full-width native table of each series' code,
   publisher, unit, licence, retrieval date and vintage (the GSCPI release
   read, or "Latest at retrieval" for FRED), the calculation steps below it,

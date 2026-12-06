@@ -16,7 +16,7 @@ from tests.conftest import FIXTURES, PROV
 
 @pytest.fixture(scope="module")
 def watch_wh():
-    return Warehouse(FIXTURES / "synthetic_watch.csv")
+    return Warehouse.from_csv(FIXTURES / "synthetic_watch.csv")
 
 
 @pytest.fixture()
@@ -111,12 +111,12 @@ def test_deck_built_on_other_data_fails_the_threshold_retest(built, tmp_path):
     csv.write_text(revised)
     # GSCPI Q4 2024 is now (0.95 + 1.25 + 1.25) / 3 = 1.15: still above +1.0
     # but the Value cell 1.25 no longer matches.
-    errors = verify_deck(path, Warehouse(csv), deck).slides[5].errors
+    errors = verify_deck(path, Warehouse.from_csv(csv), deck).slides[5].errors
     assert any("value cell '1.25' != data 1.15" in e for e in errors)
     csv.write_text(revised.replace("GSCPI,2024-11-01,1.25", "GSCPI,2024-11-01,0.5")
                    .replace("GSCPI,2024-12-01,1.25", "GSCPI,2024-12-01,0.5"))
     # Now (0.95 + 0.5 + 0.5) / 3 = 0.65, under the threshold.
-    errors = verify_deck(path, Warehouse(csv), deck).slides[5].errors
+    errors = verify_deck(path, Warehouse.from_csv(csv), deck).slides[5].errors
     assert any("does not meet above +1.0" in e for e in errors)
 
 

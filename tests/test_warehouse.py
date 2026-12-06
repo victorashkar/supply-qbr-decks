@@ -14,7 +14,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "synthetic_monthly.csv"
 
 @pytest.fixture(scope="module")
 def wh():
-    return Warehouse(FIXTURE)
+    return Warehouse.from_csv(FIXTURE)
 
 
 def test_quarter_average_and_qoq_by_hand(wh):

@@ -8,3 +8,6 @@ data/raw/
 *.duckdb
 .jobmax_issues.json
 .DS_Store
+dbt/target/
+dbt/logs/
+logs/

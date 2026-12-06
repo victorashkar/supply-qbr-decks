@@ -21,9 +21,13 @@ jobs:
           pip install -e ".[dev]"
       - name: Run tests
         run: pytest -q
-      - name: Rebuild the latest deck from the committed extract and verify it
+      - name: dbt build (models and schema tests) on the committed extract
         run: |
-          supply-qbr build --quarter latest --out build/decks
-          supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
+          dbt build --project-dir dbt --profiles-dir dbt
+          supply-qbr dbt-report dbt/target/run_results.json
+      - name: Rebuild the latest deck from the dbt-built warehouse and verify it
+        run: |
+          supply-qbr build --quarter latest --out build/decks --db build/warehouse.duckdb
+          supply-qbr verify artifacts/supply-qbr-2026Q3.pptx --db build/warehouse.duckdb
       - name: Benchmark
         run: python benchmarks/bench.py --runs 5

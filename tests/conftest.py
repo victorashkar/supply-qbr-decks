@@ -14,5 +14,5 @@ PROV = load_provenance(FIXTURES / "provenance.json")
 
 @pytest.fixture(scope="session")
 def full_wh():
-    """Warehouse over the synthetic 12-quarter fixture (see fixtures/README.md)."""
-    return Warehouse(FIXTURES / "synthetic_full.csv")
+    """dbt-built warehouse over the synthetic 12-quarter fixture (see fixtures/README.md)."""
+    return Warehouse.from_csv(FIXTURES / "synthetic_full.csv")
