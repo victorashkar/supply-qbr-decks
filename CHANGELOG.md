@@ -18,6 +18,12 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- `python scripts/fetch_data.py --check` downloads the five series into
+  `build/check-raw/` and compares them with the committed extract: new
+  months and revised values (old -> new and the change) per series, and
+  whether a new quarter is now complete for all five so it can be reported.
+  The extract is not changed. On 2026-12-06 it found no new months or
+  revisions; the latest complete quarter stays 2026Q3.
 - `supply-qbr verify` checks the layout of every slide: each shape and the
   master's data label lie on the slide, no two overlap (tables taken at the
   height their wrapped cells grow to), and each text box's text fits it,
