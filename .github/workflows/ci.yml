@@ -46,3 +46,38 @@ jobs:
           if-no-files-found: error
       - name: Benchmark
         run: python benchmarks/bench.py --runs 5
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t supply-qbr .
+      - name: Run dbt build, then build and verify the latest deck into a mounted folder
+        run: |
+          set -o pipefail   # fail the step if docker run fails, not only tee
+          mkdir -p out
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" supply-qbr | tee out/run.log
+          grep -E "^dbt build: 3 of 3 models built, 26 of 26 dbt tests passed$" out/run.log
+          # "verify: N of N figures match": every figure checked matched.
+          awk '/^verify: [0-9]+ of [0-9]+ figures match$/ && $2 == $4 { ok = 1 } END { exit !ok }' out/run.log
+          ls -l out/*.pptx
+      - name: Compare with the committed deck
+        run: |
+          # Informational: the same content can be zipped to different bytes
+          # by a different zlib (see Limitations in the README); the verify
+          # line above is the check.
+          for deck in out/*.pptx; do
+            sha256sum "$deck" "artifacts/$(basename "$deck")"
+            if cmp -s "$deck" "artifacts/$(basename "$deck")"; then
+              echo "byte-identical to artifacts/$(basename "$deck")"
+            else
+              echo "::notice::$(basename "$deck") differs in bytes from the committed deck"
+            fi
+          done
+      - name: Upload the deck
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-deck
+          path: out/*.pptx
+          if-no-files-found: error
