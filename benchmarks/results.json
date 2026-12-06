@@ -3,11 +3,11 @@
   "data_retrieved": "2026-12-06",
   "runs": 10,
   "median_seconds": {
-    "dbt_build_s": 2.453,
-    "content_s": 0.0121,
-    "render_s": 0.0411,
-    "verify_s": 0.0351,
-    "total_s": 2.5458
+    "dbt_build_s": 2.3922,
+    "content_s": 0.0122,
+    "render_s": 0.0433,
+    "verify_s": 0.0342,
+    "total_s": 2.4869
   },
   "dbt_models_built": 3,
   "dbt_tests_passed": 26,
@@ -18,7 +18,10 @@
   "slides": 7,
   "slides_on_master_layout": 7,
   "picture_shapes": 0,
-  "deck_bytes": 67358,
+  "deck_bytes": 67353,
+  "builds_compared": 10,
+  "builds_identical": true,
+  "deck_sha256": "b64d0dd9b936c1d6b3c6649a847219e295fdc82574d1cadc273188e30e69e098",
   "python": "3.12.14",
   "machine": "arm64"
 }
