@@ -2,12 +2,13 @@
 
   supply-qbr build [--quarter 2026Q3|latest] [--data data/extract] [--out artifacts] [--db FILE]
   supply-qbr build-all [--quarters 2021Q4,2023Q2,2025Q3,latest] [--data ...] [--out ...] [--db FILE]
-  supply-qbr verify artifacts/supply-qbr-2026Q3.pptx [--data data/extract] [--db FILE]
+  supply-qbr verify artifacts/supply-qbr-2026Q3.pptx [--data data/extract] [--db FILE] [--json report.json]
   supply-qbr dbt-report dbt/target/run_results.json
 
 Without --db, build, build-all and verify first run `dbt build` over <data>/monthly.csv
 into build/warehouse.duckdb and print how many dbt tests passed. With --db
-they read a DuckDB file that `dbt build` has already written.
+they read a DuckDB file that `dbt build` has already written. verify --json
+also writes the per-slide counts and errors to a JSON file.
 """
 
 from __future__ import annotations
@@ -111,10 +112,15 @@ def cmd_verify(args) -> int:
     deck = build_content(wh, quarter, provenance)
     report = verify_deck(args.deck, wh, deck)
     for s in report.slides:
-        print(f"slide {s.index} {s.key}: {s.matched} of {s.checked} figures ({s.chart_points} chart points)")
+        print(
+            f"slide {s.index} {s.key}: {s.matched} of {s.checked} figures "
+            f"({s.text_figures} text, {s.table_cells} table cells, {s.chart_points} chart points)"
+        )
     print(report.summary_line())
     for err in report.errors:
         print(f"  {err}")
+    if args.json is not None:
+        print(f"wrote {report.write_json(args.json)}")
     return 0 if report.ok else 1
 
 
@@ -150,6 +156,8 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--data", type=Path, default=Path("data/extract"))
     v.add_argument("--db", type=Path, default=None,
                    help="DuckDB file already built by dbt build (default: run dbt build first)")
+    v.add_argument("--json", type=Path, default=None, metavar="REPORT",
+                   help="also write the per-slide report to this JSON file")
     v.set_defaults(func=cmd_verify)
     r = sub.add_parser("dbt-report", help="count models and tests in a dbt run_results.json")
     r.add_argument("run_results", type=Path)
