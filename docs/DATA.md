@@ -1,0 +1,57 @@
+# Data
+
+All figures in this repository come from five public US and international
+supply-chain indicators. None of it is company data, and nothing here describes
+any employer's business or results.
+
+| Series | What it measures | Publisher | Source URL | Licence / terms |
+|---|---|---|---|---|
+| ISRATIO | Total business inventories to sales ratio (months of sales) | US Census Bureau, republished by FRED (St. Louis Fed) | https://fred.stlouisfed.org/graph/fredgraph.csv?id=ISRATIO | US government data, public domain; cite the Census Bureau and FRED |
+| RETAILIRSA | Retailers inventories to sales ratio (months of sales) | US Census Bureau via FRED | https://fred.stlouisfed.org/graph/fredgraph.csv?id=RETAILIRSA | Public domain; cite the Census Bureau and FRED |
+| AMTMNO | Manufacturers' new orders, total manufacturing (millions of dollars, seasonally adjusted) | US Census Bureau via FRED | https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO | Public domain; cite the Census Bureau and FRED |
+| TSIFRGHT | Transportation Services Index, freight (index, 2000 = 100) | US Bureau of Transportation Statistics via FRED | https://fred.stlouisfed.org/graph/fredgraph.csv?id=TSIFRGHT | Public domain; cite BTS and FRED |
+| GSCPI | Global Supply Chain Pressure Index (standard deviations from average) | Federal Reserve Bank of New York | https://www.newyorkfed.org/medialibrary/research/interactives/data/gscpi/gscpi_interactive_data.csv | Free to use with attribution under the New York Fed terms of use |
+
+Retrieval date of the committed extract: **2026-12-06** (also recorded in
+`data/extract/provenance.json`).
+
+## How it is fetched
+
+```
+python scripts/fetch_data.py
+```
+
+1. Each URL is downloaded unchanged into `data/raw/<retrieval date>/` and a
+   `manifest.json` records the URL, byte count and SHA-256 checksum of every
+   file. The raw folder is not committed (it is about 260 KB, mostly the GSCPI
+   file with every past release).
+2. The files are checked against the manifest, parsed and trimmed to months
+   from 2018-01 onward. The result is written to `data/extract/monthly.csv`
+   (one row per series and month) with `data/extract/provenance.json`. Both
+   are committed, so tests and deck builds run offline.
+
+To rebuild the extract from a raw folder you already have:
+`python scripts/fetch_data.py --offline data/raw/2026-12-06`.
+
+## Notes on each source
+
+- **GSCPI vintages.** The New York Fed CSV has one column per monthly release,
+  because each release revises earlier months. The parser keeps only the
+  newest release column (recorded as `gscpi_vintage` in the provenance file,
+  2026-12-01 for the committed extract) so a deck never mixes two estimates.
+- **GSCPI file format.** The design first named the GSCPI Excel workbook. That
+  link now redirects to a 404 page, and the working workbook link serves a
+  legacy binary .xls file. The CSV above is what the New York Fed's own
+  interactive chart loads, and holds the same index.
+- **Release timing.** On the retrieval date the latest month was 2026-09 for
+  ISRATIO, RETAILIRSA and TSIFRGHT, 2026-10 for AMTMNO and 2026-11 for GSCPI.
+  A quarter is only reported once all three of its months exist for a series.
+- **Revisions.** FRED series are revised after release. A deck built from a
+  later download may show slightly different past values; the provenance
+  file pins which download a deck used.
+
+## Synthetic fixtures
+
+Small CSV files under `tests/fixtures/` are hand-written synthetic numbers used
+only to check calculations by hand. They are labelled as synthetic in the
+files themselves and are never used in the committed decks.

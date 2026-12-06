@@ -1,0 +1,39 @@
+{
+  "retrieved": "2026-12-06",
+  "gscpi_vintage": "2026-12-01",
+  "extract_start": "2018-01-01",
+  "raw_files": {
+    "ISRATIO": {
+      "file": "ISRATIO.csv",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=ISRATIO",
+      "sha256": "1dc787d152da2fbfa398bd5d7a674830f86816bfbc18cb352d6ae55ffb6e509d",
+      "bytes": 6697
+    },
+    "RETAILIRSA": {
+      "file": "RETAILIRSA.csv",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RETAILIRSA",
+      "sha256": "2d52d6db61591f1475db3cbf03218d44c7cbac59bb13e200ee80fec67b2c0919",
+      "bytes": 6700
+    },
+    "AMTMNO": {
+      "file": "AMTMNO.csv",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=AMTMNO",
+      "sha256": "3fa1474458bd434a4355d87d8979c7dfcdd95a76fcac58f8ea46ad235e255029",
+      "bytes": 7530
+    },
+    "TSIFRGHT": {
+      "file": "TSIFRGHT.csv",
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=TSIFRGHT",
+      "sha256": "489f08ba60de891e086379fee2fa759f0f15d987960a4a98eda32aafad4cf640",
+      "bytes": 5449
+    },
+    "GSCPI": {
+      "file": "GSCPI.csv",
+      "url": "https://www.newyorkfed.org/medialibrary/research/interactives/data/gscpi/gscpi_interactive_data.csv",
+      "sha256": "1c83f0da52d19483d724ddf38149f8981d49d1821dcb0169835a0e5526b6cdf6",
+      "bytes": 237624
+    }
+  },
+  "extract_sha256": "8fedb28d0d3fc2af864fc1c3cfe0832f3c951a4e97a89613029f737dda815d5e",
+  "rows": 528
+}
