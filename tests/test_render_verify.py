@@ -37,7 +37,7 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     wh, deck, path = built
     report = verify_deck(path, wh, deck)
     assert report.ok, report.errors
-    summary, demand, inventory = report.slides
+    summary, demand, inventory, freight = report.slides
     # Summary: 3 headline numbers + 5 bullet numbers (orders 1.7%, ratio 1.30
     # and 1.28, freight +0.4%, GSCPI -1.50) + 1 date in the source line = 9
     # text figures, plus 5 rows x 3 numeric columns = 15 cells.
@@ -50,7 +50,12 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     # 1 row x 4 numeric cells = 4, and 1 series x 12 quarters = 12 points.
     assert demand.chart_points == 12
     assert demand.checked == 3 + 4 + 12
-    assert report.summary_line() == "verify: 79 of 79 figures match"
+    # Freight: headline +0.4% + year-ago 133.5 + date = 3 text figures,
+    # 1 row x 4 numeric cells = 4, and 1 series x 12 quarters = 12 points.
+    assert freight.chart_points == 12
+    assert freight.checked == 3 + 4 + 12
+    # 24 + 19 + 36 + 19 = 98
+    assert report.summary_line() == "verify: 98 of 98 figures match"
 
 
 def test_chart_is_native_with_embedded_workbook(built):
@@ -223,3 +228,42 @@ def test_demand_highlight_moved_is_caught(built):
     _tamper(path, edit)
     errors = verify_deck(path, wh, deck).errors
     assert any("accent points [10, 11], want [11]" in e for e in errors)
+
+
+def test_freight_chart_is_native_line_with_only_the_quarter_highlighted(built):
+    _, _, path = built
+    from pptx.enum.chart import XL_CHART_TYPE
+
+    from supply_qbr.verify import accent_points
+
+    chart = _shape(Presentation(path).slides[3], "Chart").chart
+    assert chart.chart_type == XL_CHART_TYPE.LINE_MARKERS
+    [series] = chart.plots[0].series
+    assert list(series.values) == pytest.approx([130.0 + 0.5 * i for i in range(12)])
+    assert accent_points(series) == [11]
+
+
+def test_edited_freight_point_and_cell_are_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        from pptx.chart.data import CategoryChartData
+
+        slide = prs.slides[3]
+        chart = _shape(slide, "Chart").chart
+        [s] = chart.plots[0].series
+        vals = list(s.values)
+        vals[7] = 134.0  # Q4 2023 is really 130 + 0.5 * 7 = 133.5
+        data = CategoryChartData()
+        data.categories = list(chart.plots[0].categories)
+        data.add_series(s.name, vals)
+        chart.replace_data(data)
+        _shape(slide, "Table").table.cell(1, 3).text = "+1.4%"
+
+    _tamper(path, edit)
+    report = verify_deck(path, wh, deck)
+    assert report.slides[3].errors == [
+        "slide 4 cell (1,3): '+1.4%' != '+0.4%'",
+        "slide 4 TSIFRGHT point 7: 134.0 != 133.5",
+    ]
+    assert report.matched == report.checked - 2

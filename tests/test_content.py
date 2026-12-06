@@ -5,7 +5,9 @@ Q4 2024 is quarter i = 11, Q3 2024 is i = 10 and Q4 2023 is i = 7.
 
 import pytest
 
-from supply_qbr.content import build_content
+from supply_qbr.content import build_content, freight_slide
+from supply_qbr.findings import level_change
+from supply_qbr.warehouse import QuarterRow
 
 
 @pytest.fixture(scope="module")
@@ -51,7 +53,7 @@ def _slide(deck, key):
 
 
 def test_slide_order_follows_the_design(deck):
-    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory"]
+    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight"]
 
 
 def test_demand_headline_is_the_orders_finding(deck):
@@ -106,3 +108,57 @@ def test_notes_name_series_and_calculation(deck):
         for sid in slide.series_ids:
             assert sid in slide.notes
         assert "average" in slide.notes
+
+
+def test_freight_headline_uses_the_one_percent_threshold(deck):
+    freight = _slide(deck, "freight")
+    # (135.5 - 135.0) / 135.0 = +0.37%, under the 1 percent threshold.
+    assert freight.headline == (
+        "The freight transportation index was roughly flat (+0.4%) on the previous "
+        "quarter in Q4 2024."
+    )
+    assert freight.section == "Freight | Q4 2024"
+
+
+def test_freight_line_chart_by_hand(deck):
+    chart = _slide(deck, "freight").chart
+    assert chart.kind == "line" and chart.scale == 1
+    assert chart.categories[0] == "Q1 2022" and chart.categories[-1] == "Q4 2024"
+    assert chart.highlight_index == 11
+    [(sid, _, values)] = chart.series
+    assert sid == "TSIFRGHT"
+    # 130 + 0.5 * i: 130.0, 130.5, ..., 135.5
+    assert values == pytest.approx([130.0 + 0.5 * i for i in range(12)])
+
+
+def test_freight_table_and_year_ago_bullet_by_hand(deck):
+    freight = _slide(deck, "freight")
+    assert freight.table.header == ["Freight index", "Q3 2024", "Q4 2024", "QoQ", "YoY"]
+    # QoQ 0.5 / 135.0 = +0.37%; YoY (135.5 - 133.5) / 133.5 = 2.0 / 133.5 = +1.50%
+    assert freight.table.rows == [["For-hire freight (TSI)", "135.0", "135.5", "+0.4%", "+1.5%"]]
+    assert freight.bullets[-1] == "A year earlier, in Q4 2023, the index averaged 133.5."
+    assert sorted(freight.figures) == sorted(["+0.4%", "133.5", "2026-12-06"])
+    assert freight.series_ids == ["TSIFRGHT"]
+    assert "Transportation Statistics" in freight.source and "TSIFRGHT" in freight.source
+
+
+def _tsi(quarter, avg, prev, prev_y):
+    return QuarterRow(
+        "TSIFRGHT", quarter, avg, prev, avg - prev, (avg - prev) / prev * 100,
+        prev_y, avg - prev_y, (avg - prev_y) / prev_y * 100,
+    )
+
+
+def test_freight_slide_says_fell_when_the_drop_reaches_one_percent():
+    # Hand-built rows: 100.0 -> 98.5 is -1.5% on the quarter, past the threshold;
+    # a year earlier 104.0, so YoY (98.5 - 104.0) / 104.0 = -5.29%.
+    rows = [_tsi("2026Q2", 100.0, 101.0, 103.0), _tsi("2026Q3", 98.5, 100.0, 104.0)]
+    finding = level_change(rows[-1], "The freight transportation index", "freight", "freight")
+    slide = freight_slide("2026Q3", {"TSIFRGHT": rows}, finding, "2026-12-06")
+    assert finding.rule == "freight_down"
+    assert slide.headline == (
+        "The freight transportation index fell 1.5% on the previous quarter in Q3 2026."
+    )
+    assert slide.table.rows == [["For-hire freight (TSI)", "100.0", "98.5", "-1.5%", "-5.3%"]]
+    assert slide.bullets[-1] == "A year earlier, in Q3 2025, the index averaged 104.0."
+    assert slide.chart.categories == ["Q2 2026", "Q3 2026"] and slide.chart.highlight_index == 1

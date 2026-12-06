@@ -92,8 +92,20 @@ data", which sits on the master itself so it is on every slide.
    quarters as a native line chart, with the reported quarter marked in the
    accent colour; a table of the previous and current quarter with QoQ and
    YoY change; and a reminder of what the ratio means.
+4. **Freight.** The freight Transportation Services Index for the last 12
+   quarters as a native line chart, with the reported quarter marked in the
+   accent colour. The index counts the volume of goods carried by for-hire
+   trucks, trains, pipelines, barges and planes, set to 100 in the year 2000.
+   It answers a different question from new orders: orders say what was
+   bought, freight says whether goods are physically moving. The headline is
+   the freight finding with the same 1 percent threshold as new orders; for
+   example a drop from 136.8 to 135.3 is about -1.05%, so the deck says
+   "fell 1.0%". A small table shows the previous and current quarter with
+   QoQ and YoY percent change, and a bullet gives the level a year earlier.
+   A line is used here instead of columns because an index level is not an
+   amount whose length from zero means anything; the change is what matters.
 
-Planned slides (freight, pressure, risks and watch list, method and
+Planned slides (pressure, risks and watch list, method and
 sources) are listed in `docs/ROADMAP.md`.
 
 Each slide's speaker notes repeat the finding, name each series by its code
