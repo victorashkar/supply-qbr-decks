@@ -1,13 +1,15 @@
-"""Load the tidy monthly table into DuckDB and query quarterly rollups."""
+"""Query the quarterly rollups in the DuckDB file that dbt builds."""
 
 from __future__ import annotations
 
 import re
+import tempfile
 from dataclasses import dataclass
-from importlib import resources
 from pathlib import Path
 
 import duckdb
+
+from .dbt_build import DbtSummary, run_dbt_build
 
 QUARTER_RE = re.compile(r"^(\d{4})Q([1-4])$")
 
@@ -48,17 +50,41 @@ def quarter_label(quarter: str) -> str:
 
 
 class Warehouse:
-    def __init__(self, monthly_csv: Path):
-        self.monthly_csv = Path(monthly_csv)
-        self.con = duckdb.connect(":memory:")
-        self.con.execute(
-            "CREATE TABLE monthly AS SELECT series_id, CAST(month AS DATE) AS month, "
-            "CAST(value AS DOUBLE) AS value FROM read_csv(?, header = true, "
-            "columns = {'series_id': 'VARCHAR', 'month': 'DATE', 'value': 'DOUBLE'})",
-            [str(self.monthly_csv)],
-        )
-        sql = resources.files("supply_qbr").joinpath("sql/quarterly.sql").read_text()
-        self.con.execute(sql)
+    """Read-only view of the DuckDB file built by the dbt project in dbt/.
+
+    The quarterly rollup itself is the dbt model dbt/models/marts/quarterly.sql;
+    this class only queries the tables dbt built (quarterly, quarter_coverage).
+    """
+
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        if not self.db_path.exists():
+            raise FileNotFoundError(
+                f"{self.db_path} not found; run dbt build (see README) or Warehouse.from_csv"
+            )
+        self.con = duckdb.connect(str(self.db_path), read_only=True)
+        tables = {r[0] for r in self.con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
+        missing = {"quarterly", "quarter_coverage"} - tables
+        if missing:
+            raise ValueError(f"{self.db_path} has no {', '.join(sorted(missing))} table; was it built by dbt?")
+        self.dbt_summary: DbtSummary | None = None
+
+    @classmethod
+    def from_csv(cls, monthly_csv: Path, db_path: Path | None = None) -> "Warehouse":
+        """Run dbt build over monthly_csv, then open the DuckDB file it wrote.
+
+        Without db_path the file goes to a temporary directory that lives as
+        long as the returned Warehouse.
+        """
+        tmp = None
+        if db_path is None:
+            tmp = tempfile.TemporaryDirectory(prefix="supply-qbr-wh-")
+            db_path = Path(tmp.name) / "warehouse.duckdb"
+        summary = run_dbt_build(monthly_csv, db_path)
+        wh = cls(db_path)
+        wh.dbt_summary = summary
+        wh._tmp = tmp
+        return wh
 
     def quarters(self, series_id: str) -> list[QuarterRow]:
         rows = self.con.execute(

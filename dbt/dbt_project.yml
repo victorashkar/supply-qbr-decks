@@ -1,0 +1,21 @@
+name: supply_qbr
+version: "1.0.0"
+config-version: 2
+profile: supply_qbr
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+vars:
+  # The tidy monthly extract written by scripts/fetch_data.py. Relative paths
+  # are read from the directory dbt is started in; the Python wrapper always
+  # passes an absolute path.
+  monthly_csv: "data/extract/monthly.csv"
+
+models:
+  supply_qbr:
+    # Tables, not views: the Python warehouse opens the built DuckDB file
+    # read-only and must not need the CSV or dbt to be present.
+    +materialized: table

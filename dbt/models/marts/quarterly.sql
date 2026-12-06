@@ -4,7 +4,6 @@
 -- Changes are joined on a running quarter index (year * 4 + quarter - 1)
 -- rather than LAG(), so a gap in the data gives NULL instead of comparing
 -- against the wrong quarter.
-CREATE OR REPLACE VIEW quarterly AS
 WITH q AS (
     SELECT
         series_id,
@@ -13,7 +12,7 @@ WITH q AS (
         year(month) * 4 + quarter(month) - 1 AS qidx,
         count(*) AS n_months,
         avg(value) AS avg_value
-    FROM monthly
+    FROM {{ ref('stg_monthly') }}
     GROUP BY ALL
 ),
 complete AS (
@@ -34,13 +33,4 @@ SELECT
     100 * (c.avg_value - y.avg_value) / y.avg_value AS yoy_pct
 FROM complete c
 LEFT JOIN complete p ON p.series_id = c.series_id AND p.qidx = c.qidx - 1
-LEFT JOIN complete y ON y.series_id = c.series_id AND y.qidx = c.qidx - 4;
-
--- Months that make up incomplete quarters, kept for error messages.
-CREATE OR REPLACE VIEW quarter_coverage AS
-SELECT
-    series_id,
-    year(month) || 'Q' || quarter(month) AS quarter,
-    count(*) AS n_months
-FROM monthly
-GROUP BY ALL;
+LEFT JOIN complete y ON y.series_id = c.series_id AND y.qidx = c.qidx - 4

@@ -1,0 +1,9 @@
+supply_qbr:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      # The DuckDB file the deck builder reads. The Python wrapper sets
+      # SUPPLY_QBR_DUCKDB to an absolute path for each build.
+      path: "{{ env_var('SUPPLY_QBR_DUCKDB', 'build/warehouse.duckdb') }}"
+      threads: 1
