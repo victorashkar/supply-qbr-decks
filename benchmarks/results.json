@@ -3,11 +3,11 @@
   "data_retrieved": "2026-12-06",
   "runs": 10,
   "median_seconds": {
-    "dbt_build_s": 2.5259,
+    "dbt_build_s": 2.426,
     "content_s": 0.0026,
-    "render_s": 0.0454,
-    "verify_s": 0.0181,
-    "total_s": 2.6006
+    "render_s": 0.0422,
+    "verify_s": 0.0255,
+    "total_s": 2.4997
   },
   "dbt_models_built": 3,
   "dbt_tests_passed": 26,
@@ -15,6 +15,73 @@
   "figures_checked": 167,
   "figures_matched": 167,
   "chart_points_checked": 84,
+  "chart_points_data": 60,
+  "chart_points_threshold": 24,
+  "per_slide": [
+    {
+      "index": 1,
+      "key": "summary",
+      "figures_checked": 23,
+      "figures_matched": 23,
+      "text_figures": 8,
+      "table_cells": 15,
+      "chart_points": 0
+    },
+    {
+      "index": 2,
+      "key": "demand",
+      "figures_checked": 19,
+      "figures_matched": 19,
+      "text_figures": 3,
+      "table_cells": 4,
+      "chart_points": 12
+    },
+    {
+      "index": 3,
+      "key": "inventory",
+      "figures_checked": 35,
+      "figures_matched": 35,
+      "text_figures": 3,
+      "table_cells": 8,
+      "chart_points": 24
+    },
+    {
+      "index": 4,
+      "key": "freight",
+      "figures_checked": 19,
+      "figures_matched": 19,
+      "text_figures": 3,
+      "table_cells": 4,
+      "chart_points": 12
+    },
+    {
+      "index": 5,
+      "key": "pressure",
+      "figures_checked": 49,
+      "figures_matched": 49,
+      "text_figures": 9,
+      "table_cells": 4,
+      "chart_points": 36
+    },
+    {
+      "index": 6,
+      "key": "watch",
+      "figures_checked": 10,
+      "figures_matched": 10,
+      "text_figures": 8,
+      "table_cells": 2,
+      "chart_points": 0
+    },
+    {
+      "index": 7,
+      "key": "method",
+      "figures_checked": 12,
+      "figures_matched": 12,
+      "text_figures": 6,
+      "table_cells": 6,
+      "chart_points": 0
+    }
+  ],
   "slides": 7,
   "slides_on_master_layout": 7,
   "picture_shapes": 0,
@@ -22,6 +89,17 @@
   "builds_compared": 10,
   "builds_identical": true,
   "deck_sha256": "b64d0dd9b936c1d6b3c6649a847219e295fdc82574d1cadc273188e30e69e098",
+  "fresh_checkout": {
+    "commit": "fc567a5",
+    "runs": 5,
+    "median_seconds": 2.79,
+    "min_seconds": 2.652,
+    "max_seconds": 2.948,
+    "verify_line": "verify: 167 of 167 figures match",
+    "distinct_deck_sha256": [
+      "b64d0dd9b936c1d6b3c6649a847219e295fdc82574d1cadc273188e30e69e098"
+    ]
+  },
   "python": "3.12.14",
   "machine": "arm64"
 }

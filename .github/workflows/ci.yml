@@ -45,7 +45,7 @@ jobs:
           path: build/verify/*.json
           if-no-files-found: error
       - name: Benchmark
-        run: python benchmarks/bench.py --runs 5
+        run: python benchmarks/bench.py --runs 5 --checkout-runs 1
 
   docker:
     runs-on: ubuntu-latest

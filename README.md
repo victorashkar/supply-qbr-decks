@@ -123,10 +123,11 @@ flowchart LR
 ## Results
 
 Measured on the committed extract (data retrieved 2026-12-06), latest
-complete quarter Q3 2026, on an Apple Silicon laptop (arm64), Python 3.12:
+complete quarter Q3 2026, all seven slides, on an Apple Silicon laptop
+(arm64), Python 3.12, with this command:
 
 ```
-python benchmarks/bench.py --runs 10 --json benchmarks/results.json
+python benchmarks/bench.py --runs 10 --checkout-runs 5 --json benchmarks/results.json
 ```
 
 | Measure | Value |
@@ -136,13 +137,47 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 | Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
 | Slides on the single master's layout | 7 of 7 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: `dbt build` (models and tests) and open the file | 2,525.9 ms |
+| Median time: `dbt build` (models and tests) and open the file | 2,426.0 ms |
 | Median time: compute slide content | 2.6 ms |
-| Median time: write the .pptx (including pinning its dates) | 45.4 ms |
-| Median time: reopen and verify | 18.1 ms |
-| Median total per deck | 2,600.6 ms |
+| Median time: write the .pptx (including pinning its dates) | 42.2 ms |
+| Median time: reopen and verify | 25.5 ms |
+| Median total per deck | 2,499.7 ms |
+| Fresh checkout to verified deck (`git clone`, then `supply-qbr build`), 5 runs | median 2.79 s (2.65 to 2.95 s) |
 | Deck size | 67,353 bytes |
 | Distinct SHA-256 values over the 10 builds | 1 (byte-identical, same as the committed deck) |
+
+Figures checked on each slide of that deck (the verifier's own counts,
+also in `benchmarks/results.json` under `per_slide`):
+
+| Slide | Text figures | Table cells | Chart points | Matched |
+|---|---|---|---|---|
+| 1 summary | 8 | 15 | 0 | 23 of 23 |
+| 2 demand | 3 | 4 | 12 | 19 of 19 |
+| 3 inventory | 3 | 8 | 24 | 35 of 35 |
+| 4 freight | 3 | 4 | 12 | 19 of 19 |
+| 5 pressure | 9 | 4 | 36 | 49 of 49 |
+| 6 watch | 8 | 2 | 0 | 10 of 10 |
+| 7 method | 6 | 6 | 0 | 12 of 12 |
+
+The pressure slide carries the most checks: 12 GSCPI points plus the +1.0
+and -1.0 threshold lines (12 points each), each compared with DuckDB or
+with the thresholds in `findings.py`. The watch slide's 2 table cells are
+the one triggered rule's reading (1.18) and its threshold (+1.0).
+
+The fresh-checkout time clones this repository's last commit into an empty
+temporary folder and runs `supply-qbr build --quarter latest` there, from
+the clone's own code, dbt project and extract, until the verify line
+reports every figure matched. It does not include installing the Python
+libraries, which were already installed; on the laptop above that one-off
+`pip install` depends on the network and the pip cache, so it is not
+timed. All five clones wrote a deck with the same SHA-256 as
+`artifacts/supply-qbr-2026Q3.pptx`. The 0.3 s over the in-process total is
+the clone plus starting Python and importing the libraries.
+
+The verify median here (25.5 ms) is higher than the 18.1 ms in the table
+below because the verifier does more since that run: it now also checks
+the layout (every shape on the slide, no overlaps, text fitting its box)
+and counts figures per slide. `dbt build` is still about 97% of the total.
 
 Moving the rollup into dbt made the build slower overall: starting dbt in
 its own process and running 26 tests takes about 2.5 s, against 19.7 ms to
@@ -274,7 +309,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 191 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 198 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -287,6 +322,7 @@ supply-qbr build --db build/warehouse.duckdb           # build from that file wi
 python scripts/fetch_data.py --check        # optional: list new months, revisions and a newly complete quarter (needs internet)
 python scripts/fetch_data.py                # optional: download fresh data and rewrite the extract (needs internet)
 python benchmarks/bench.py --runs 10
+python benchmarks/bench.py --runs 10 --checkout-runs 5   # also time git clone to verified deck
 ```
 
 ### Slide images
