@@ -5,6 +5,7 @@ Q4 2024 is quarter i = 11, Q3 2024 is i = 10 and Q4 2023 is i = 7.
 
 import pytest
 
+from tests.conftest import PROV
 from supply_qbr.content import build_content, freight_slide, pressure_slide
 from supply_qbr.findings import THRESHOLDS, level_change, pressure_level
 from supply_qbr.warehouse import QuarterRow
@@ -12,7 +13,7 @@ from supply_qbr.warehouse import QuarterRow
 
 @pytest.fixture(scope="module")
 def deck(full_wh):
-    return build_content(full_wh, "2024Q4", "2026-12-06")
+    return build_content(full_wh, "2024Q4", PROV)
 
 
 def test_summary_table_by_hand(deck):
@@ -53,7 +54,7 @@ def _slide(deck, key):
 
 
 def test_slide_order_follows_the_design(deck):
-    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight", "pressure", "watch"]
+    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight", "pressure", "watch", "method"]
 
 
 def test_demand_headline_is_the_orders_finding(deck):
@@ -154,7 +155,7 @@ def test_freight_slide_says_fell_when_the_drop_reaches_one_percent():
     # a year earlier 104.0, so YoY (98.5 - 104.0) / 104.0 = -5.29%.
     rows = [_tsi("2026Q2", 100.0, 101.0, 103.0), _tsi("2026Q3", 98.5, 100.0, 104.0)]
     finding = level_change(rows[-1], "The freight transportation index", "freight", "freight")
-    slide = freight_slide("2026Q3", {"TSIFRGHT": rows}, finding, "2026-12-06")
+    slide = freight_slide("2026Q3", {"TSIFRGHT": rows}, finding, PROV.retrieved)
     assert finding.rule == "freight_down"
     assert slide.headline == (
         "The freight transportation index fell 1.5% on the previous quarter in Q3 2026."
@@ -209,7 +210,7 @@ def test_pressure_slide_high_quarter_by_hand():
     # Hand-built: 0.8 -> 1.25 is above +1.0; QoQ +0.45 points; YoY 1.25 - (-0.30) = +1.55.
     rows = [_gscpi("2026Q2", 0.8, 0.2, 0.1), _gscpi("2026Q3", 1.25, 0.8, -0.30)]
     finding = pressure_level(rows[-1])
-    slide = pressure_slide("2026Q3", {"GSCPI": rows}, finding, "2026-12-06")
+    slide = pressure_slide("2026Q3", {"GSCPI": rows}, finding, PROV.retrieved)
     assert finding.rule == "gscpi_high"
     assert slide.headline == (
         "Global supply chain pressure averaged 1.25 standard deviations in Q3 2026, "
@@ -225,6 +226,6 @@ def test_pressure_band_edges_count_as_normal():
     rows = [_gscpi("2026Q2", THRESHOLDS["gscpi_low"], 0.0, 0.0),
             _gscpi("2026Q3", THRESHOLDS["gscpi_high"], -1.0, 0.0)]
     finding = pressure_level(rows[-1])
-    slide = pressure_slide("2026Q3", {"GSCPI": rows}, finding, "2026-12-06")
+    slide = pressure_slide("2026Q3", {"GSCPI": rows}, finding, PROV.retrieved)
     assert finding.rule == "gscpi_normal"
     assert slide.bullets[-1] == "Of the last 2 quarters, 0 averaged above +1.0 and 0 below -1.0."

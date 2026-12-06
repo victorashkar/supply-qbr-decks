@@ -48,7 +48,10 @@ To rebuild the extract from a raw folder you already have:
   A quarter is only reported once all three of its months exist for a series.
 - **Revisions.** FRED series are revised after release. A deck built from a
   later download may show slightly different past values; the provenance
-  file pins which download a deck used.
+  file pins which download a deck used, and the deck's last slide (method
+  and sources) prints that retrieval date and the GSCPI vintage. The
+  verifier compares that slide with `provenance.json`, so a deck checked
+  against a newer download fails until it is rebuilt.
 
 ## Synthetic fixtures
 

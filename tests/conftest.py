@@ -2,9 +2,14 @@ from pathlib import Path
 
 import pytest
 
+from supply_qbr.provenance import load_provenance
 from supply_qbr.warehouse import Warehouse
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+# A copy of data/extract/provenance.json from the 2026-12-06 fetch, frozen so
+# the tests do not change when the data is fetched again.
+PROV = load_provenance(FIXTURES / "provenance.json")
 
 
 @pytest.fixture(scope="session")

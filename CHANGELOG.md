@@ -6,6 +6,14 @@ at the first release.
 ## [Unreleased]
 
 ### Added
+- Method and sources slide: a full-width native table of each series' code,
+  publisher, unit, licence, retrieval date and vintage (the GSCPI release
+  read, or "Latest at retrieval" for FRED), the calculation steps below it,
+  and download URLs and checksums in the notes. The verifier rebuilds each
+  row from sources.py and provenance.json. The deck now has all seven
+  slides; the Q3 2026 deck checks 167 of 167 figures.
+- An incomplete or malformed provenance.json is refused with a clear error
+  instead of a traceback.
 - Risks and watch list slide: four written rules (stock building while
   orders fall, inventory ratio up two quarters, freight down two quarters,
   GSCPI above +1.0) list each triggered item with the readings and

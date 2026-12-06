@@ -151,7 +151,7 @@ def _table(slide, spec: TableSpec, where: str = "table"):
             cell.text = text
             p = cell.text_frame.paragraphs[0]
             font = p.runs[0].font
-            font.size = Pt(11 if n_cols > 4 else 12)
+            font.size = Pt(spec.font_size or (11 if n_cols > 4 else 12))
             font.name = FONT
             font.bold = r == 0
             if c > 0:
@@ -163,7 +163,14 @@ def render_slide(prs, content: SlideContent):
     slide = prs.slides.add_slide(content_layout(prs))
     slide.shapes.title.text = content.headline
     _textbox(slide, "Section", "section", [content.section.upper()], 12, ACCENT, bold=True)
-    if content.chart is not None:
+    if content.layout == "reference":
+        if content.chart is not None:
+            raise ValueError("the reference layout has no chart region")
+        if content.table is not None:
+            _table(slide, content.table, "wide")
+        if content.bullets:
+            _textbox(slide, "Body", "steps", content.bullets, 12, NAVY)
+    elif content.chart is not None:
         _chart(slide, content.chart)
         if content.table is not None:
             _table(slide, content.table, "table")

@@ -31,3 +31,8 @@ that all four watch-list rules trigger at 2024 Q4:
 
 At 2024 Q4 `synthetic_full.csv` triggers none of the four rules (ratio
 falling, orders and freight rising, GSCPI -1.5), so it is the empty-list case.
+
+`provenance.json` is a frozen copy of `data/extract/provenance.json` from the
+2026-12-06 fetch (real retrieval date, GSCPI vintage, URLs and checksums). It
+is copied so the method and sources tests do not change when the data is
+fetched again.
