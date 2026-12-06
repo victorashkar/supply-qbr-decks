@@ -232,3 +232,23 @@ column chart as a line, colour a second column, move or delete a threshold
 line, change a watch-list value or threshold, change a vintage or licence on the
 sources table, check an old deck against a newer download, type a number into a headline,
 paste a picture) and check that each edit is caught.
+
+## Same data in, same file out
+
+Building the same quarter twice from the same downloaded data gives exactly
+the same file, down to the last byte. That matters because it turns "did
+anything change?" into a yes-or-no question: compare the files' SHA-256
+fingerprints (a 64-character code computed from every byte). If the
+fingerprints match, nothing changed; if they differ, something in the
+content did.
+
+A .pptx file is a zip folder of XML files. Out of the box, each file in the
+zip is stamped with the time the deck was saved, and each chart's
+built-in Excel sheet records when it was created, so two builds a minute
+apart would differ even with identical slides. After saving, `repro.py`
+re-packs the zip with every one of those times set to the date the data was
+downloaded (2026-12-06 for the committed extract) and keeps the files in the
+same order. Nothing you can see in PowerPoint changes. A test builds the
+same deck twice on clocks three days apart and checks the two fingerprints
+are equal, and the benchmark reports how many different fingerprints its
+runs produced (one).

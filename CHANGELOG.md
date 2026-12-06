@@ -6,6 +6,11 @@ at the first release.
 ## [Unreleased]
 
 ### Added
+- Rebuilding the same quarter from the same data now writes a byte-identical
+  .pptx: zip entries are stamped with the data retrieval date in a fixed
+  order, and each chart's embedded workbook has its created and modified
+  dates pinned to that date. A test compares the SHA-256 of two builds, and
+  `benchmarks/bench.py` reports whether all its builds were identical.
 - The quarterly rollup is now a dbt-duckdb project (dbt/): a staging model
   over monthly.csv and quarterly and quarter coverage models, with 26 dbt
   tests (not null, unique series and month, unique series and quarter,
