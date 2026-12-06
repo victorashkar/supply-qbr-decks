@@ -1,0 +1,19 @@
+# Only pyproject.toml, src/, dbt/ and data/extract/ go into the image.
+.git
+.github
+.venv
+.pytest_cache
+**/__pycache__
+*.egg-info
+build
+artifacts
+benchmarks
+docs
+tests
+scripts
+data/raw
+dbt/target
+dbt/logs
+logs
+*.duckdb
+.jobmax_*

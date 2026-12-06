@@ -263,7 +263,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 165 tests, offline
+pytest -q                                   # 178 tests, offline
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -277,6 +277,36 @@ python scripts/fetch_data.py --check        # optional: list new months, revisio
 python scripts/fetch_data.py                # optional: download fresh data and rewrite the extract (needs internet)
 python benchmarks/bench.py --runs 10
 ```
+
+### With Docker
+
+From a fresh checkout, with only Docker installed:
+
+```
+docker build -t supply-qbr .
+mkdir -p out
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/out" supply-qbr
+```
+
+The container runs `dbt build` on the committed extract, writes the latest
+quarter's deck to `out/` and reopens it to verify it. Output on the laptop
+above (colima, linux/arm64 image, Python 3.12):
+
+```
+dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
+built /out/supply-qbr-2026Q3.pptx (7 slides)
+verify: 167 of 167 figures match
+```
+
+Three runs took 3.00 to 3.11 s each. The image is 214 MB (python:3.12-slim
+plus the pinned libraries in `docker/constraints.txt`, the versions the
+committed decks were written with). The deck it writes has the same SHA-256
+as `artifacts/supply-qbr-2026Q3.pptx` (b64d0dd9...), and
+`docker run ... supply-qbr build-all --out /out` writes four decks that are
+byte-identical to the four in `artifacts/`. Any other `supply-qbr` command
+can follow the image name. `--user` makes the deck owned by you rather than
+root. CI builds the image, runs it and fails unless both lines above report
+every test and figure passing.
 
 Open the .pptx in PowerPoint: the demand column chart and the inventory,
 freight and pressure line charts are native charts (the pressure chart's
@@ -293,6 +323,10 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
   python-pptx, XlsxWriter or zlib can write the same content as different
   bytes. The committed-deck test therefore compares each zip entry
   uncompressed; the whole-file SHA-256 comparison runs on one machine.
+- The Docker image copies the committed extract in at build time; to build
+  from freshly fetched data, run `scripts/fetch_data.py` first and rebuild
+  the image. The byte-for-byte match with `artifacts/` was seen on a
+  linux/arm64 image; on another platform the verify line is the check.
 - The verifier checks the deck against slide content computed by the same
   code, plus chart points straight from DuckDB. A wrong formula in the
   rollup itself is caught by the hand-checked unit tests, not by the verifier.

@@ -28,7 +28,7 @@ per item, in this order.
 11. Check that text fits its region and shapes stay on the slide (done).
 12. `fetch_data.py --check` to list newly released months and revisions
     (done).
-13. Dockerfile that builds and verifies the decks.
+13. Dockerfile that builds and verifies the decks (done).
 
 ## Presentation of the project
 

@@ -18,6 +18,12 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- A `Dockerfile`: `docker build -t supply-qbr .` then
+  `docker run --rm -v "$PWD/out:/out" supply-qbr` runs `dbt build` (26 of
+  26 tests), writes the latest deck to `out/` and verifies it (167 of 167
+  figures). Library versions are pinned in `docker/constraints.txt`; the
+  container's decks are byte-identical to the four in `artifacts/`. CI has a
+  `docker` job that builds and runs the image.
 - `python scripts/fetch_data.py --check` downloads the five series into
   `build/check-raw/` and compares them with the committed extract: new
   months and revised values (old -> new and the change) per series, and
