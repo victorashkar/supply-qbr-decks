@@ -255,3 +255,39 @@ same order. Nothing you can see in PowerPoint changes. A test builds the
 same deck twice on clocks three days apart and checks the two fingerprints
 are equal, and the benchmark reports how many different fingerprints its
 runs produced (one).
+
+## Four quarters, one format
+
+`artifacts/` holds four example decks, written by one command:
+
+```
+supply-qbr build-all --quarters 2021Q4,2023Q2,2025Q3,latest
+```
+
+It runs the data checks once, works out all four decks, and only then saves
+them, so a quarter that cannot be reported (for example one too early to
+have 12 quarters of chart history) stops the run before any file is
+written. Each deck is then checked as described above.
+
+The quarters were picked because the data tells a different story in each.
+The rules and the layout are the same; only the numbers change, and the
+words follow from the numbers:
+
+| Deck | What the data shows | Headline |
+|---|---|---|
+| Q4 2021 | Highest supply chain pressure in the extract: GSCPI 4.23 | new orders up 4.4%, inventory ratio flat at 1.29, supply chain pressure high at 4.23 |
+| Q2 2023 | Stock building: inventory ratio 1.41, 1.42, 1.44 over three quarters | new orders flat, inventory ratio up again to 1.44, supply chain pressure low at -1.32 |
+| Q3 2025 | Orders fell 1.1% and no watch rule tripped | new orders down 1.1%, inventory ratio down to 1.42, supply chain pressure near normal at -0.03 |
+| Q3 2026 | Latest complete quarter; pressure back above +1.0 | new orders up 1.2%, inventory ratio flat at 1.35, supply chain pressure high at 1.18 |
+
+The watch list differs too: pressure high in Q4 2021 and Q3 2026, inventory
+ratio up two quarters in Q2 2023, and nothing in Q3 2025. The Q2 2023 rise
+in Q1 2023 is exactly 0.01, the threshold itself; the rule says "+0.01 or
+more", so it counts.
+
+`tests/test_artifacts.py` checks each headline against figures worked out
+by hand from the monthly file (for example Q4 2021 pressure is
+(3.923 + 4.347 + 4.426) / 3 = 4.23), checks that all four decks have the
+same seven slides in the same order on the same layout, rebuilds all four
+and compares them with the committed files.
+

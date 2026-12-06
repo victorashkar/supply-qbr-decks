@@ -14,6 +14,12 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- `supply-qbr build-all --quarters 2021Q4,2023Q2,2025Q3,latest` builds and
+  verifies several quarters' decks from one dbt build; the content of every
+  deck is computed before any file is written. Example decks for Q4 2021
+  (supply chain pressure peak), Q2 2023 (inventory build) and Q3 2025 are
+  committed next to Q3 2026, and tests check each one's headline against
+  hand-worked figures and that all four keep the same seven-slide format.
 - Rebuilding the same quarter from the same data now writes a byte-identical
   .pptx: zip entries are stamped with the data retrieval date in a fixed
   order, and each chart's embedded workbook has its created and modified

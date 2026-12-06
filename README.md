@@ -11,7 +11,8 @@ not any employer's work, data or results.
 
 Status: foundation. The pipeline runs end to end for all seven planned
 slides (executive summary, demand, inventory, freight, supply chain
-pressure, risks and watch list, and method and sources). Remaining work is
+pressure, risks and watch list, and method and sources), and example decks
+for four quarters are committed. Remaining work is
 listed in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ![Terminal output of building and verifying the Q3 2026 deck](docs/verify-output.svg)
@@ -97,7 +98,7 @@ flowchart LR
 | `render.py` | Draws content as native charts, tables, text and notes |
 | `repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
 | `verify.py` | Reopens a saved deck and checks it against the data |
-| `cli.py` | `supply-qbr build`, `verify` and `dbt-report` |
+| `cli.py` | `supply-qbr build`, `build-all`, `verify` and `dbt-report` |
 
 ## Results
 
@@ -174,6 +175,34 @@ The method and sources slide lists the five series with their publishers,
 units and licences, the retrieval date 2026-12-06 and the GSCPI vintage
 2026-12-01, and states the extract as 528 rows from 2018-01-01.
 
+## Example decks for four quarters
+
+`artifacts/` holds decks for four quarters, all written by
+`supply-qbr build-all` from the committed extract. The format is the same
+in each (seven slides, same order, same layout); the headlines and watch
+list come out of the same rules applied to different numbers:
+
+| Deck | Summary headline | Watch list | Figures verified |
+|---|---|---|---|
+| Q4 2021 (pressure peak) | new orders up 4.4%, inventory ratio flat at 1.29, supply chain pressure high at 4.23 | supply chain pressure high | 167 of 167 |
+| Q2 2023 (inventory build) | new orders flat, inventory ratio up again to 1.44, supply chain pressure low at -1.32 | inventory ratio up two quarters | 170 of 170 |
+| Q3 2025 | new orders down 1.1%, inventory ratio down to 1.42, supply chain pressure near normal at -0.03 | no rule triggered | 167 of 167 |
+| Q3 2026 (latest) | new orders up 1.2%, inventory ratio flat at 1.35, supply chain pressure high at 1.18 | supply chain pressure high | 167 of 167 |
+
+Q4 2021 has the highest quarterly GSCPI in the extract. In Q2 2023 the
+all-business inventories-to-sales ratio rose from 1.41 to 1.42 to 1.44
+over three quarters.
+
+`build-all` runs the dbt build once and then writes and verifies every
+deck. Four runs of the default four decks on the laptop above took 2.8 to
+3.3 s each (wall clock, dbt build included), against a 2.6 s median for one
+deck in the benchmark. The Q3 2026 deck it writes is byte-identical to the
+one committed before. The earliest quarter that can be built is Q4 2020,
+because the charts need 12 quarters and the extract starts in Q1 2018.
+`tests/test_artifacts.py` verifies every committed deck, rebuilds all four
+and compares them entry by entry, and checks each headline against figures
+worked out by hand from `monthly.csv`.
+
 ## How to run
 
 Requires Python 3.10 or newer.
@@ -181,8 +210,10 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 131 tests, offline
+pytest -q                                   # 143 tests, offline
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
+supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
+supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
 supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
