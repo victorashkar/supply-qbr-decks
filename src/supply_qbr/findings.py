@@ -131,12 +131,22 @@ def level_change(row: QuarterRow, noun: str, rule: str, short_noun: str = "") ->
     return Finding(f"{rule}_{d}", text, [p], short)
 
 
+def pressure_band(value: float) -> str:
+    """'high' above +1.0, 'low' below -1.0, otherwise 'normal' (bounds are normal)."""
+    if value > THRESHOLDS["gscpi_high"]:
+        return "high"
+    if value < THRESHOLDS["gscpi_low"]:
+        return "low"
+    return "normal"
+
+
 def pressure_level(row: QuarterRow) -> Finding:
     level = fmt.sd(row.avg_value)
     q = quarter_label(row.quarter)
-    if row.avg_value > THRESHOLDS["gscpi_high"]:
+    band = pressure_band(row.avg_value)
+    if band == "high":
         state, rule, word = "well above its long-run average", "gscpi_high", "high"
-    elif row.avg_value < THRESHOLDS["gscpi_low"]:
+    elif band == "low":
         state, rule, word = "well below its long-run average", "gscpi_low", "low"
     else:
         state, rule, word = (

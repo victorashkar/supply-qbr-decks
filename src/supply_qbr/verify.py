@@ -10,6 +10,8 @@ Checks, per slide:
     equals the quarter average from DuckDB divided by the chart's scale,
     read straight from the warehouse (not from the content objects);
   * the reported quarter, and only it, is drawn in the accent colour;
+  * threshold series (the GSCPI +1.0 and -1.0 lines) follow the data series,
+    and every point equals the value in findings.THRESHOLDS;
   * speaker notes are non-empty and name every series on the slide.
 
 A "figure" is one number token in slide text, one numeric table cell, or one
@@ -28,6 +30,7 @@ from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from .content import DeckContent, SlideContent
+from .findings import THRESHOLDS
 from .template import ACCENT, CONTENT_LAYOUT
 from .warehouse import Warehouse, quarter_label
 
@@ -38,6 +41,9 @@ NUMBER_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\$?[+-]?\d+(?:\.\d+)?(?:bn|%)?")
 STATIC_TOKENS = {"2000", "100"}
 TOLERANCE = 1e-9
 CHART_TYPES = {"line": XL_CHART_TYPE.LINE_MARKERS, "column": XL_CHART_TYPE.COLUMN_CLUSTERED}
+# python-pptx reports a line chart as plain LINE as soon as any one series has
+# no markers, which is how the dashed threshold lines are drawn.
+THRESHOLD_CHART_TYPES = {"line": XL_CHART_TYPE.LINE}
 
 
 def number_tokens(text: str) -> list[str]:
@@ -173,7 +179,8 @@ def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, 
         rep.errors.append(f"slide {rep.index}: chart missing")
         return
     spec = content.chart
-    if shape.chart.chart_type != CHART_TYPES[spec.kind]:
+    types = THRESHOLD_CHART_TYPES if spec.thresholds else CHART_TYPES
+    if shape.chart.chart_type != types.get(spec.kind):
         rep.errors.append(
             f"slide {rep.index}: chart type {shape.chart.chart_type} is not a {spec.kind} chart"
         )
@@ -183,10 +190,12 @@ def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, 
     if list(plot.categories) != want_cats:
         rep.errors.append(f"slide {rep.index}: chart categories differ")
     got_series = list(plot.series)
-    if len(got_series) != len(content.chart.series):
-        rep.errors.append(f"slide {rep.index}: chart has {len(got_series)} series")
+    want_n = len(spec.series) + len(spec.thresholds)
+    if len(got_series) != want_n:
+        rep.errors.append(f"slide {rep.index}: chart has {len(got_series)} series, want {want_n}")
         return
-    for series, (sid, name, _) in zip(got_series, content.chart.series):
+    _check_thresholds(rep, got_series[len(spec.series):], spec.thresholds, n)
+    for series, (sid, name, _) in zip(got_series, spec.series):
         if series.name != name:
             rep.errors.append(f"slide {rep.index}: series name {series.name!r} != {name!r}")
         truth = [r.avg_value / spec.scale for r in wh.history(sid, quarter, n)]
@@ -204,6 +213,26 @@ def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, 
             rep.check(
                 got is not None and abs(got - want) <= TOLERANCE,
                 f"slide {rep.index} {sid} point {i}: {got} != {want}",
+            )
+
+
+def _check_thresholds(rep: SlideReport, got_series, thresholds, n: int) -> None:
+    """Each threshold line must be flat at THRESHOLDS[key] and never highlighted."""
+    for series, (key, name) in zip(got_series, thresholds):
+        if series.name != name:
+            rep.errors.append(f"slide {rep.index}: series name {series.name!r} != {name!r}")
+        if accent_points(series):
+            rep.errors.append(f"slide {rep.index}: threshold {key} has accent points")
+        values = list(series.values)
+        if len(values) != n:
+            rep.errors.append(f"slide {rep.index}: threshold {key} has {len(values)} points, want {n}")
+            continue
+        want = THRESHOLDS[key]
+        for i, got in enumerate(values):
+            rep.chart_points += 1
+            rep.check(
+                got is not None and abs(got - want) <= TOLERANCE,
+                f"slide {rep.index} threshold {key} point {i}: {got} != {want}",
             )
 
 

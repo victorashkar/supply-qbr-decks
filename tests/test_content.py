@@ -5,8 +5,8 @@ Q4 2024 is quarter i = 11, Q3 2024 is i = 10 and Q4 2023 is i = 7.
 
 import pytest
 
-from supply_qbr.content import build_content, freight_slide
-from supply_qbr.findings import level_change
+from supply_qbr.content import build_content, freight_slide, pressure_slide
+from supply_qbr.findings import THRESHOLDS, level_change, pressure_level
 from supply_qbr.warehouse import QuarterRow
 
 
@@ -53,7 +53,7 @@ def _slide(deck, key):
 
 
 def test_slide_order_follows_the_design(deck):
-    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight"]
+    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight", "pressure"]
 
 
 def test_demand_headline_is_the_orders_finding(deck):
@@ -162,3 +162,69 @@ def test_freight_slide_says_fell_when_the_drop_reaches_one_percent():
     assert slide.table.rows == [["For-hire freight (TSI)", "100.0", "98.5", "-1.5%", "-5.3%"]]
     assert slide.bullets[-1] == "A year earlier, in Q3 2025, the index averaged 104.0."
     assert slide.chart.categories == ["Q2 2026", "Q3 2026"] and slide.chart.highlight_index == 1
+
+
+def test_pressure_slide_on_fixture_with_a_high_and_a_low_quarter(deck):
+    p = _slide(deck, "pressure")
+    # Q4 2024 averages -1.5, below the -1.0 threshold.
+    assert p.headline == (
+        "Global supply chain pressure averaged -1.50 standard deviations in Q4 2024, "
+        "well below its long-run average."
+    )
+    assert p.section == "Supply chain pressure | Q4 2024"
+    # Q3 2024 = 0.5; QoQ -1.5 - 0.5 = -2.00 points; YoY vs Q4 2023 (0.5) also -2.00.
+    assert p.table.header == ["GSCPI", "Q3 2024", "Q4 2024", "QoQ", "YoY"]
+    assert p.table.rows == [["Std. deviations", "0.50", "-1.50", "-2.00", "-2.00"]]
+    # Of 12 quarters, Q2 2022 (1.5) is above +1.0 and Q4 2024 (-1.5) below -1.0.
+    assert p.bullets[-1] == "Of the last 12 quarters, 1 averaged above +1.0 and 1 below -1.0."
+    assert sorted(set(p.figures)) == sorted({"-1.50", "+1.0", "-1.0", "12", "1", "2026-12-06"})
+    assert p.series_ids == ["GSCPI"] and "New York" in p.source
+
+
+def test_pressure_chart_has_data_line_and_two_constant_threshold_series(deck):
+    chart = _slide(deck, "pressure").chart
+    assert chart.kind == "line" and chart.highlight_index == 11
+    [(sid, _, values)] = chart.series
+    assert sid == "GSCPI"
+    assert values == pytest.approx([0.5, 1.5] + [0.5] * 9 + [-1.5])
+    assert [key for key, _ in chart.thresholds] == ["gscpi_high", "gscpi_low"]
+    assert [name for _, name in chart.thresholds] == [
+        "+1.0: well above normal", "-1.0: well below normal"
+    ]
+    assert chart.threshold_values("gscpi_high") == [1.0] * 12
+    assert chart.threshold_values("gscpi_low") == [-1.0] * 12
+
+
+def test_pressure_notes_explain_standard_deviations(deck):
+    notes = _slide(deck, "pressure").notes
+    assert "standard deviation" in notes and "GSCPI" in notes
+    assert "in points" in notes and "not percent" in notes
+
+
+def _gscpi(quarter, avg, prev, prev_y):
+    return QuarterRow("GSCPI", quarter, avg, prev, avg - prev, None, prev_y, avg - prev_y, None)
+
+
+def test_pressure_slide_high_quarter_by_hand():
+    # Hand-built: 0.8 -> 1.25 is above +1.0; QoQ +0.45 points; YoY 1.25 - (-0.30) = +1.55.
+    rows = [_gscpi("2026Q2", 0.8, 0.2, 0.1), _gscpi("2026Q3", 1.25, 0.8, -0.30)]
+    finding = pressure_level(rows[-1])
+    slide = pressure_slide("2026Q3", {"GSCPI": rows}, finding, "2026-12-06")
+    assert finding.rule == "gscpi_high"
+    assert slide.headline == (
+        "Global supply chain pressure averaged 1.25 standard deviations in Q3 2026, "
+        "well above its long-run average."
+    )
+    assert slide.table.rows == [["Std. deviations", "0.80", "1.25", "+0.45", "+1.55"]]
+    # Q3 2026 is above +1.0; Q2 2026 at 0.8 is inside the band.
+    assert slide.bullets[-1] == "Of the last 2 quarters, 1 averaged above +1.0 and 0 below -1.0."
+
+
+def test_pressure_band_edges_count_as_normal():
+    # Exactly +1.0 or -1.0 is not "well above/below": the rule uses > and <.
+    rows = [_gscpi("2026Q2", THRESHOLDS["gscpi_low"], 0.0, 0.0),
+            _gscpi("2026Q3", THRESHOLDS["gscpi_high"], -1.0, 0.0)]
+    finding = pressure_level(rows[-1])
+    slide = pressure_slide("2026Q3", {"GSCPI": rows}, finding, "2026-12-06")
+    assert finding.rule == "gscpi_normal"
+    assert slide.bullets[-1] == "Of the last 2 quarters, 0 averaged above +1.0 and 0 below -1.0."
