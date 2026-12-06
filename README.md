@@ -67,7 +67,10 @@ does not match the data.
    counts text figures, table cells and chart points per slide;
    `supply-qbr verify DECK --json report.json` writes those counts, the
    percent matched and every error to a JSON file
-   ([schema](docs/verify-report.schema.json)).
+   ([schema](docs/verify-report.schema.json)). The same pass checks the
+   layout: every shape lies on the slide, no two overlap (a table taken at
+   the height its wrapped cells grow it to), and the text of each box fits
+   it, estimated from the font size and the box size (`layout.py`).
 
 ## Architecture
 
@@ -101,7 +104,8 @@ flowchart LR
 | `template.py` | The 16:9 slide master, layout and fixed regions |
 | `render.py` | Draws content as native charts, tables, text and notes |
 | `repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
-| `verify.py` | Reopens a saved deck and checks it against the data |
+| `layout.py` | Character budgets from font and box size; shapes on the slide and not overlapping |
+| `verify.py` | Reopens a saved deck and checks it against the data and the layout |
 | `cli.py` | `supply-qbr build`, `build-all`, `verify` and `dbt-report` |
 
 ## Results
@@ -225,6 +229,32 @@ because the charts need 12 quarters and the extract starts in Q1 2018.
 and compares them entry by entry, and checks each headline against figures
 worked out by hand from `monthly.csv`.
 
+## Text fits its box
+
+PowerPoint raises no error when a headline is longer than its box; it lets
+the text run over the chart. The verifier estimates how much text each box
+holds: a character is taken as half the font size wide, a line as 1.2 times
+the font size tall, less the default inner margins (0.1 in left and right,
+0.05 in top and bottom), with word-by-word wrapping. For the 12.33 x 1.0 in
+headline box at 26 pt that is 67 characters per line and 2 lines, a budget
+of 134 characters.
+
+On the four committed decks every shape is on the slide and none overlap.
+The closest fits, measured on those decks:
+
+| Box | Text | Room |
+|---|---|---|
+| Longest headline (pressure slide, Q3 2025) | 130 characters | budget 134 |
+| Method and sources steps, 12 pt | 803 characters, needs 98.4% of the box height | 2.15 in box |
+| Method and sources table | grows from 2.17 in to 2.53 in as cells wrap | 0.22 in above the steps text |
+
+The check found one real overflow: with all four watch rules triggered, the
+watch headline listing them was 143 characters, three lines in a two-line
+box. It now gives the count ("Watch next after Q4 2024: 4 of 4 watch rules
+triggered") when the names do not fit. A test renders a deck with a
+deliberately long headline (228 characters) and checks that verify fails on
+that slide only, with every figure still matching.
+
 ## How to run
 
 Requires Python 3.10 or newer.
@@ -232,7 +262,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 151 tests, offline
+pytest -q                                   # 165 tests, offline
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -275,3 +305,6 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
   explain causes.
 - The rendering has been checked by reopening with python-pptx, not yet by a
   screenshot of PowerPoint or LibreOffice output.
+- Text fit is an estimate (half the font size per character), not
+  PowerPoint's own text layout with Calibri's real letter widths: a line of
+  wide capitals could overflow and pass, and narrow text could fail early.
