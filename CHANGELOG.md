@@ -18,6 +18,11 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- `python scripts/render_slides.py` draws the latest committed deck with
+  headless LibreOffice: `docs/slide-summary.png` and
+  `docs/slide-inventory.png` (1600 x 900) and `docs/slides.gif` (all seven
+  slides), now shown in the README. `docker/render.Dockerfile` provides
+  LibreOffice, poppler and the Carlito font; CI has a `render` job.
 - A `Dockerfile`: `docker build -t supply-qbr .` then
   `docker run --rm -v "$PWD/out:/out" supply-qbr` runs `dbt build` (26 of
   26 tests), writes the latest deck to `out/` and verifies it (167 of 167

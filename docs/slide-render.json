@@ -1,0 +1,38 @@
+{
+  "deck": "supply-qbr-2026Q3.pptx",
+  "deck_sha256": "b64d0dd9b936c1d6b3c6649a847219e295fdc82574d1cadc273188e30e69e098",
+  "slides": 7,
+  "renderer": "LibreOffice 26.8.3.1 680(Build:1)",
+  "dpi": 120,
+  "images": {
+    "slide-summary.png": {
+      "slide": 1,
+      "section": "EXECUTIVE SUMMARY",
+      "width": 1600,
+      "height": 900,
+      "bytes": 152909
+    },
+    "slide-inventory.png": {
+      "slide": 3,
+      "section": "INVENTORY",
+      "width": 1600,
+      "height": 900,
+      "bytes": 101850
+    },
+    "slides.gif": {
+      "slides": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "seconds_per_slide": 3.0,
+      "width": 960,
+      "height": 540,
+      "bytes": 482152
+    }
+  }
+}

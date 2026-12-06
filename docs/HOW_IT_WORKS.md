@@ -388,3 +388,35 @@ by hand from the monthly file (for example Q4 2021 pressure is
 same seven slides in the same order on the same layout, rebuilds all four
 and compares them with the committed files.
 
+## Pictures of the slides
+
+The README shows pictures of the real slides, not mock-ups. They are made
+from the committed Q3 2026 deck by a program rather than by hand:
+
+1. LibreOffice, a free office suite that can open PowerPoint files, is run
+   without a window and asked to save the deck as a PDF. Each slide becomes
+   one PDF page.
+2. A second tool, `pdftoppm`, turns each page into a picture (PNG) 1,600
+   pixels wide.
+3. The program reads the small orange label at the top of each slide
+   ("EXECUTIVE SUMMARY", "INVENTORY") to pick which pictures to keep, so it
+   still picks the right ones if the slide order ever changes.
+4. All seven pictures are joined into an animated GIF that shows each slide
+   for three seconds.
+
+It also writes down a fingerprint (SHA-256) of the deck it drew. A test
+compares that fingerprint with the deck in `artifacts/`; if the deck is
+rebuilt with different numbers and the pictures are not redrawn, the
+fingerprints differ and the test fails.
+
+PowerPoint's own font, Calibri, cannot be installed freely on Linux, so
+LibreOffice uses Carlito, a free font made to have exactly the same letter
+widths. Words wrap at the same places, so the pictures show where each line
+breaks as it would in PowerPoint, even if the letters look slightly
+different.
+
+Looking at the pictures found something the number checks cannot: on the
+supply chain pressure slide, the quarter names along the bottom of the
+chart sit on the zero line, in the middle of the chart, because the index
+goes below zero. They are still readable but cross the line where it dips
+below zero.

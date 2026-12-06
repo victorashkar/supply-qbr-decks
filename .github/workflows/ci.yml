@@ -81,3 +81,32 @@ jobs:
           name: docker-deck
           path: out/*.pptx
           if-no-files-found: error
+
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install LibreOffice, poppler and the Carlito font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress poppler-utils fonts-crosextra-carlito
+          soffice --version
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Render the latest committed deck to PNG and GIF
+        run: |
+          python scripts/render_slides.py --out build/render
+          cat build/render/slide-render.json
+      - name: Render tests, with the LibreOffice test required rather than skipped
+        run: REQUIRE_RENDER=1 pytest -q tests/test_render_slides.py
+      - name: Upload the rendered slides
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-slides
+          path: build/render/
+          if-no-files-found: error
