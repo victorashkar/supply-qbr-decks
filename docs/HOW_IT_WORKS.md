@@ -79,12 +79,21 @@ data", which sits on the master itself so it is on every slide.
 1. **Executive summary.** Headline, a table of all five indicators (quarter
    value, change on the previous quarter, change on a year earlier) and the
    findings as bullets.
-2. **Inventory.** The two inventories-to-sales ratios for the last 12
+2. **Demand.** Manufacturers' new orders for the last 12 quarters as a
+   native column chart, one column per quarter, each the average month in
+   billions of dollars (the source is in millions, so the chart divides by
+   1,000). The reported quarter's column is in the accent colour and the
+   axis starts at zero, because a column's length is read as its size. The
+   headline is the orders finding (rose, fell or roughly flat, using the 1
+   percent threshold). A small table shows the previous and current quarter
+   with the percent change on the quarter (QoQ) and on the year (YoY), and a
+   bullet gives the level a year earlier.
+3. **Inventory.** The two inventories-to-sales ratios for the last 12
    quarters as a native line chart, with the reported quarter marked in the
    accent colour; a table of the previous and current quarter with QoQ and
    YoY change; and a reminder of what the ratio means.
 
-Planned slides (demand, freight, pressure, risks and watch list, method and
+Planned slides (freight, pressure, risks and watch list, method and
 sources) are listed in `docs/ROADMAP.md`.
 
 Each slide's speaker notes repeat the finding, name each series by its code
@@ -99,11 +108,16 @@ PowerPoint would, and checks:
 - every number in the headline, bullets and source line is one the slide is
   supposed to show, and every expected number is there;
 - every table cell equals the value computed from the data;
-- every point in every chart equals the quarter average from the database;
+- every point in every chart, read back out of the chart's own XML, equals
+  the quarter average from the database (for new orders, divided by 1,000
+  to get billions);
+- each chart is the expected kind (column or line) and only the reported
+  quarter is drawn in the accent colour;
 - every slide uses the master's layout, has no pasted pictures, and has
   speaker notes naming its series.
 
 If someone edits a number by hand in PowerPoint, the verify step reports
 exactly which slide and cell no longer match. The tests do this on purpose
-(edit a table cell, change a chart point, type a number into a headline,
+(edit a table cell, change a chart point or a demand column, redraw the
+column chart as a line, colour a second column, type a number into a headline,
 paste a picture) and check that each edit is caught.

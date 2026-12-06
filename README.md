@@ -9,9 +9,9 @@ series republished by FRED, and the New York Fed's Global Supply Chain
 Pressure Index). The decks describe the US economy, not any company. They are
 not any employer's work, data or results.
 
-Status: foundation. The pipeline runs end to end for two slides (executive
-summary and inventory). The other five slides of the planned seven are listed
-in [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: foundation. The pipeline runs end to end for three slides (executive
+summary, demand and inventory). The other four slides of the planned seven are
+listed in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ![Terminal output of building and verifying the Q3 2026 deck](docs/verify-output.svg)
 
@@ -91,20 +91,21 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 
 | Measure | Value |
 |---|---|
-| Figures checked by the verifier | 58 of 58 match |
-| Chart points read back from chart XML and matched | 24 |
-| Slides on the single master's layout | 2 of 2 |
+| Figures checked by the verifier | 77 of 77 match |
+| Chart points read back from chart XML and matched | 36 |
+| Slides on the single master's layout | 3 of 3 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: load extract into DuckDB | 20.8 ms |
-| Median time: compute slide content | 95.8 ms |
-| Median time: write the .pptx | 17.1 ms |
-| Median time: reopen and verify | 61.7 ms |
-| Median total per deck | 193.8 ms |
-| Deck size | 28,734 bytes |
+| Median time: load extract into DuckDB | 19.8 ms |
+| Median time: compute slide content | 93.4 ms |
+| Median time: write the .pptx | 20.3 ms |
+| Median time: reopen and verify | 98.1 ms |
+| Median total per deck | 230.2 ms |
+| Deck size | 38,607 bytes |
 
 What the Q3 2026 deck says (from `artifacts/supply-qbr-2026Q3.pptx`):
 manufacturers' new orders averaged $668.8bn a month, up 1.2% on Q2 2026 and
-9.8% on Q3 2025; the total business inventories-to-sales ratio held at about
+9.8% on Q3 2025 (the demand slide's 12 columns run from $594.5bn in Q4 2023
+to $668.8bn in Q3 2026); the total business inventories-to-sales ratio held at about
 1.35 months of sales (0.07 lower than a year earlier); the freight index fell
 1.0% on the quarter; and the GSCPI averaged 1.18 standard deviations, above
 the 1.0 threshold the deck uses for "well above its long-run average".
@@ -116,21 +117,22 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 48 tests, offline
+pytest -q                                   # 58 tests, offline
 supply-qbr build --quarter latest           # writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
 python scripts/fetch_data.py                # optional: download fresh data (needs internet)
 python benchmarks/bench.py --runs 10
 ```
 
-Open the .pptx in PowerPoint: the inventory chart is a native chart
-(right-click, Edit Data opens its embedded sheet) and the notes pane holds
-the calculation for every slide. How each indicator and calculation works is
+Open the .pptx in PowerPoint: the demand column chart and the inventory
+line chart are native charts (right-click, Edit Data opens the embedded
+sheet) and the notes pane holds the calculation for every slide. How each indicator and calculation works is
 explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Limitations
 
-- Only two of the seven planned slides exist so far (summary and inventory).
+- Only three of the seven planned slides exist so far (summary, demand and
+  inventory).
 - Rebuilding the same quarter gives the same slide text, tables and chart
   values, but the .pptx bytes differ because the zip entries carry the build
   time. Byte-identical rebuilds are planned.
