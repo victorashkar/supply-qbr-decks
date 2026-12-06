@@ -236,6 +236,18 @@ line, change a watch-list value or threshold, change a vintage or licence on the
 sources table, check an old deck against a newer download, type a number into a headline,
 paste a picture) and check that each edit is caught.
 
+The verifier counts what it checked. A "figure" is one number in the slide
+text, one number in a table cell, or one point on a chart, and each slide
+gets three counts plus how many of them matched. For the Q3 2026 deck the
+inventory slide, for example, has 3 numbers in its text, 8 table cells and
+24 chart points (two lines of 12 quarters), so 35 figures. Adding up the
+seven slides gives 167 for the deck. `supply-qbr verify DECK --json
+report.json` writes these counts, the share matched as a percent and any
+errors to a file, slide by slide, so they can be read by another program or
+kept as a record; the layout of that file is described in
+`docs/verify-report.schema.json`. Every push runs this for the four example
+decks and keeps the four reports with the CI run.
+
 ## Same data in, same file out
 
 Building the same quarter twice from the same downloaded data gives exactly

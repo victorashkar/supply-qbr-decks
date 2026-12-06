@@ -14,6 +14,13 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- `supply-qbr verify DECK --json report.json` writes a per-slide report:
+  text figures, table cells and chart points checked, how many matched, the
+  percent matched and the errors, with deck totals (schema in
+  docs/verify-report.schema.json). The console output now splits each
+  slide's count the same way. CI writes a report for every committed deck
+  and uploads them as an artifact; each deck checks 100.0 percent (167, 170,
+  167 and 167 figures).
 - `supply-qbr build-all --quarters 2021Q4,2023Q2,2025Q3,latest` builds and
   verifies several quarters' decks from one dbt build; the content of every
   deck is computed before any file is written. Example decks for Q4 2021

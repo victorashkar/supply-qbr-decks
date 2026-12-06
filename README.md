@@ -63,7 +63,11 @@ does not match the data.
    `findings.py`. Each watch-list reading is read again from DuckDB by
    series, quarter and field and re-tested against its threshold. Each row
    of the method and sources table is rebuilt from `sources.py` and
-   `data/extract/provenance.json` and compared cell by cell.
+   `data/extract/provenance.json` and compared cell by cell. The verifier
+   counts text figures, table cells and chart points per slide;
+   `supply-qbr verify DECK --json report.json` writes those counts, the
+   percent matched and every error to a JSON file
+   ([schema](docs/verify-report.schema.json)).
 
 ## Architecture
 
@@ -189,6 +193,24 @@ list come out of the same rules applied to different numbers:
 | Q3 2025 | new orders down 1.1%, inventory ratio down to 1.42, supply chain pressure near normal at -0.03 | no rule triggered | 167 of 167 |
 | Q3 2026 (latest) | new orders up 1.2%, inventory ratio flat at 1.35, supply chain pressure high at 1.18 | supply chain pressure high | 167 of 167 |
 
+Per-deck counts from the JSON reports
+(`supply-qbr verify artifacts/supply-qbr-<quarter>.pptx --db build/warehouse.duckdb --json build/verify/<quarter>.json`):
+
+| Deck | Text figures | Table cells | Chart points | Matched | Percent |
+|---|---|---|---|---|---|
+| Q4 2021 | 40 | 43 | 84 | 167 of 167 | 100.0 |
+| Q2 2023 | 41 | 45 | 84 | 170 of 170 | 100.0 |
+| Q3 2025 | 42 | 41 | 84 | 167 of 167 | 100.0 |
+| Q3 2026 | 40 | 43 | 84 | 167 of 167 | 100.0 |
+
+The chart points are the same in every deck (four charts of 12 quarters, two
+series on the inventory chart and two threshold lines on the pressure
+chart). The other counts move with the story: the watch-list table has 4
+numeric cells in Q2 2023, 2 in Q4 2021 and Q3 2026, and none in Q3 2025,
+where no rule triggered; the inventory slide text has one more number in
+Q2 2023 and Q3 2025, and the Q3 2025 summary text one more. CI writes these reports for the four committed
+decks and uploads them as the `verify-reports` artifact of each run.
+
 Q4 2021 has the highest quarterly GSCPI in the extract. In Q2 2023 the
 all-business inventories-to-sales ratio rose from 1.41 to 1.42 to 1.44
 over three quarters.
@@ -210,11 +232,12 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 143 tests, offline
+pytest -q                                   # 151 tests, offline
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
+supply-qbr verify artifacts/supply-qbr-2026Q3.pptx --json build/verify/2026Q3.json   # per-slide report as JSON
 mkdir -p build                                         # dbt-duckdb does not create this folder itself
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
 supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed

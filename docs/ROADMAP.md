@@ -24,7 +24,7 @@ per item, in this order.
 8. Fetch quarterly history in one query per series; report the timing
    change from the benchmark (done).
 9. Commit example decks for several past quarters (done).
-10. Per-slide verify report with JSON output.
+10. Per-slide verify report with JSON output (done).
 11. Check that text fits its region and shapes stay on the slide.
 12. `fetch_data.py --check` to list newly released months and revisions.
 13. Dockerfile that builds and verifies the decks.
