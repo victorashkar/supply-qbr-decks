@@ -1,0 +1,39 @@
+# Roadmap
+
+The first session built the foundation on `main`: data fetch with checksums
+and a committed extract, the DuckDB quarterly rollup, findings rules, the
+slide master, two slides (executive summary and inventory), the verifier,
+the CLI, a benchmark and CI. Everything below is planned as one pull request
+per item, in this order.
+
+## Slides (to reach the seven in docs/DESIGN.md)
+
+1. Demand slide: native column chart of manufacturers' new orders.
+2. Freight slide: Transportation Services Index.
+3. Supply chain pressure slide: GSCPI with the +1.0 and -1.0 thresholds as
+   native chart series.
+4. Risks and watch list slide driven by written rules.
+5. Method and sources slide built from `data/extract/provenance.json`.
+
+## Data and pipeline
+
+6. Move the quarterly SQL into a dbt-duckdb project with schema tests
+   (not null, unique quarter, accepted ranges, three months per quarter).
+7. Byte-identical rebuilds of the same quarter.
+8. Fetch quarterly history in one query per series; report the timing
+   change from the benchmark.
+9. Commit example decks for several past quarters.
+10. Per-slide verify report with JSON output.
+11. Check that text fits its region and shapes stay on the slide.
+12. `fetch_data.py --check` to list newly released months and revisions.
+13. Dockerfile that builds and verifies the decks.
+
+## Presentation of the project
+
+14. Real slide screenshots rendered with headless LibreOffice.
+15. Results measured on the real data for the full seven-slide deck.
+16. Updated architecture diagram.
+17. CHANGELOG.md with version headings.
+18. CI badge in the README.
+19. "What I learned" and "Next steps" sections.
+20. v1.0.0 release.

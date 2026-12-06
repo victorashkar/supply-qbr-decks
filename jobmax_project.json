@@ -1,0 +1,17 @@
+{
+  "name": "supply-qbr-decks",
+  "language": "Python",
+  "tech": ["Microsoft PowerPoint", "python-pptx", "DuckDB SQL", "pandas", "pytest", "GitHub Actions"],
+  "targets": ["Microsoft PowerPoint", "executive reporting", "data storytelling"],
+  "bullets": [
+    "Built executive reporting pipeline making quarterly business review PowerPoint decks from 5 public supply-chain series with Python, DuckDB SQL and native python-pptx charts",
+    "Wrote verifier that reopens each .pptx and checks text, table cells and chart points against the data: 58 of 58 figures match on the Q3 2026 deck, 0 pasted pictures",
+    "Data storytelling via threshold rules that turn quarterly changes into headlines and speaker notes; a full deck builds and verifies in 194 ms median"
+  ],
+  "summary": {
+    "what": "A Python tool that builds quarterly business review PowerPoint decks about the US supply chain from public FRED and New York Fed data, with native editable charts and tables, speaker notes and one slide master, then verifies every figure on the saved deck against the data.",
+    "how": "A fetch script stores the raw downloads with checksums and a small committed extract; DuckDB SQL rolls months into complete quarters with quarter-over-quarter and year-over-year changes; rules with written thresholds produce the sentences; python-pptx draws the slides; a verifier reopens the .pptx and compares text, table cells and chart XML values with the database.",
+    "hardest": "Making the deck checkable: every number goes through one formatting module, each slide declares the figures it may show, and the verifier reads chart values back out of the chart XML and compares them with DuckDB, so a hand edit or stale deck fails. Also choosing points instead of percent for the GSCPI, which crosses zero.",
+    "say": "I built a tool that produces the quarterly business review deck as a build output instead of by hand. Every chart is a native PowerPoint chart, every slide has notes saying how the number was calculated, and a verifier reopens the file and checks all 58 figures on the latest deck against the SQL results, so the numbers cannot drift from the source."
+  }
+}
