@@ -33,7 +33,7 @@ data-pipeline; UI: static-published-report; stack: Python, python-pptx (native c
 - Number of figures on each slide that are checked against the data: target 100 percent, reported per deck
 - Chart series points matched to the query result per deck
 - Slides that use the slide master layouts: 7 of 7, and 0 chart pictures
-- Rebuilding the same quarter from the same raw files produces identical slide text and chart values
+- Rebuilding the same quarter from the same raw files produces identical slide text and chart values, and an identical file (same SHA-256)
 - Time to produce a new quarter's deck from a fresh checkout, in seconds
 - Count of dbt tests passed on the quarterly models
 

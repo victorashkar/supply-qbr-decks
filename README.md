@@ -95,6 +95,7 @@ flowchart LR
 | `content.py` | What each slide says and shows, as plain data |
 | `template.py` | The 16:9 slide master, layout and fixed regions |
 | `render.py` | Draws content as native charts, tables, text and notes |
+| `repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
 | `verify.py` | Reopens a saved deck and checks it against the data |
 | `cli.py` | `supply-qbr build`, `verify` and `dbt-report` |
 
@@ -114,19 +115,29 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 | Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
 | Slides on the single master's layout | 7 of 7 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: `dbt build` (models and tests) and open the file | 2,453.0 ms |
-| Median time: compute slide content | 12.1 ms |
-| Median time: write the .pptx | 41.1 ms |
-| Median time: reopen and verify | 35.1 ms |
-| Median total per deck | 2,545.8 ms |
-| Deck size | 67,358 bytes |
+| Median time: `dbt build` (models and tests) and open the file | 2,392.2 ms |
+| Median time: compute slide content | 12.2 ms |
+| Median time: write the .pptx (including pinning its dates) | 43.3 ms |
+| Median time: reopen and verify | 34.2 ms |
+| Median total per deck | 2,486.9 ms |
+| Deck size | 67,353 bytes |
+| Distinct SHA-256 values over the 10 builds | 1 (byte-identical, same as the committed deck) |
 
 Moving the rollup into dbt made the build slower overall: starting dbt in
 its own process and running 26 tests takes about 2.5 s, against 19.7 ms to
 load the CSV into an in-memory database before. Content and verify got
-faster (91.4 ms to 12.1 ms and 174.2 ms to 35.1 ms) because they now read
+faster (91.4 ms to 12.1 ms and 174.2 ms to 35.1 ms in that run) because they now read
 a stored quarterly table instead of a view that was recomputed on every
 query.
+
+Rebuilding the same quarter now writes the same file, byte for byte. Before,
+slide text and chart values matched but the bytes did not: python-pptx
+stamps each zip entry with the time it was written, and each chart's
+embedded Excel workbook records its own creation time. `repro.py` rewrites
+the saved file with all of those set to the data retrieval date
+(2026-12-06), so a changed hash means changed content. The 10 benchmark
+builds, each a few seconds apart, have one SHA-256 between them
+(b64d0dd9...), the same as `artifacts/supply-qbr-2026Q3.pptx`.
 
 What the Q3 2026 deck says (from `artifacts/supply-qbr-2026Q3.pptx`):
 manufacturers' new orders averaged $668.8bn a month, up 1.2% on Q2 2026 and
@@ -151,7 +162,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 119 tests, offline
+pytest -q                                   # 125 tests, offline
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
@@ -172,9 +183,10 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 - The watch rules are fixed at four and the 'two quarters' rules look only
   at the last two quarters; a rule that just missed its threshold is not
   shown.
-- Rebuilding the same quarter gives the same slide text, tables and chart
-  values, but the .pptx bytes differ because the zip entries carry the build
-  time. Byte-identical rebuilds are planned.
+- Byte-identical rebuilds rely on the same library versions: a different
+  python-pptx, XlsxWriter or zlib can write the same content as different
+  bytes. The committed-deck test therefore compares each zip entry
+  uncompressed; the whole-file SHA-256 comparison runs on one machine.
 - The verifier checks the deck against slide content computed by the same
   code, plus chart points straight from DuckDB. A wrong formula in the
   rollup itself is caught by the hand-checked unit tests, not by the verifier.

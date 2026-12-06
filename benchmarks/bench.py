@@ -4,7 +4,10 @@ Usage: python benchmarks/bench.py [--runs 5] [--quarter latest] [--json out.json
 
 For each run it times the four stages separately (dbt build of the
 DuckDB warehouse with its tests, compute slide content, write the .pptx, reopen and verify it) and reports
-the median. It also reports what the verifier covered on the last run.
+the median. It also reports what the verifier covered on the last run, and
+whether every run wrote a byte-identical deck (same SHA-256). Each run
+builds the warehouse with dbt again, so the runs are seconds apart on the
+clock.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE
 from supply_qbr.content import DECK_SERIES, build_content
 from supply_qbr.provenance import Provenance, load_provenance
 from supply_qbr.render import render_deck
+from supply_qbr.repro import sha256_file
 from supply_qbr.template import CONTENT_LAYOUT
 from supply_qbr.verify import verify_deck
 from supply_qbr.warehouse import Warehouse
@@ -60,10 +64,12 @@ def main() -> None:
     retrieved = provenance.retrieved
 
     timings = []
+    hashes = []
     with tempfile.TemporaryDirectory() as tmp:
         for _ in range(args.runs):
             t, (report, dbt), path = run_once(args.data, args.quarter, provenance, Path(tmp))
             timings.append(t)
+            hashes.append(sha256_file(path))
         prs = Presentation(path)
         slides = list(prs.slides)
         on_master = sum(s.slide_layout.name == CONTENT_LAYOUT for s in slides)
@@ -88,6 +94,9 @@ def main() -> None:
         "slides_on_master_layout": on_master,
         "picture_shapes": pictures,
         "deck_bytes": size,
+        "builds_compared": len(hashes),
+        "builds_identical": len(set(hashes)) == 1,
+        "deck_sha256": hashes[-1],
         "python": platform.python_version(),
         "machine": platform.machine(),
     }
@@ -99,6 +108,8 @@ def main() -> None:
     print(f"  chart points checked: {result['chart_points_checked']}")
     print(f"  slides on master layout: {on_master} of {len(slides)}; picture shapes: {pictures}")
     print(f"  deck size: {size} bytes")
+    same = "identical" if result["builds_identical"] else "DIFFERENT"
+    print(f"  bytes of the {len(hashes)} builds: {same} ({len(set(hashes))} distinct SHA-256)")
     if args.json:
         args.json.write_text(json.dumps(result, indent=2) + "\n")
 

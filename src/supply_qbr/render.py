@@ -18,6 +18,7 @@ from pptx.enum.text import PP_ALIGN
 from pptx.util import Pt
 
 from .content import ChartSpec, DeckContent, SlideContent, TableSpec
+from .repro import normalize_pptx
 from .template import (
     ACCENT,
     FONT,
@@ -208,4 +209,6 @@ def render_deck(deck: DeckContent, path: Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(path)
-    return path
+    # Zip entry times and the chart workbooks' own creation times come from
+    # the clock; pin them so the same quarter gives the same bytes.
+    return normalize_pptx(path, stamp)
