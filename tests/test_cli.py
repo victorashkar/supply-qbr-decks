@@ -20,7 +20,9 @@ def test_build_latest_then_verify(tmp_path, capsys):
     assert (out / "supply-qbr-2024Q4.pptx").exists()
     assert main(["verify", str(out / "supply-qbr-2024Q4.pptx"), "--data", str(data)]) == 0
     printed = capsys.readouterr().out
-    assert "verify: 147 of 147 figures match" in printed
+    # 147 on the first five slides + 8 on the empty watch list (see test_render_verify).
+    assert "verify: 155 of 155 figures match" in printed
+    assert "slide 6 watch: 8 of 8 figures" in printed
 
 
 def test_incomplete_quarter_exits_with_error(tmp_path, capsys):

@@ -11,7 +11,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from . import fmt
-from .findings import THRESHOLDS, Finding, all_findings, headline, pressure_band, ratio_trend
+from .findings import (
+    THRESHOLDS,
+    WATCH_RULES,
+    Evidence,
+    Finding,
+    WatchItem,
+    all_findings,
+    headline,
+    pressure_band,
+    ratio_trend,
+    trigger_text,
+    watch_items,
+)
 from .sources import SERIES
 from .warehouse import QuarterRow, Warehouse, quarter_label, shift_quarter
 
@@ -65,6 +77,8 @@ class ChartSpec:
 class TableSpec:
     header: list[str]
     rows: list[list[str]]
+    # Optional column widths as fractions of the table width.
+    widths: list[float] | None = None
 
 
 @dataclass
@@ -80,6 +94,9 @@ class SlideContent:
     table: TableSpec | None = None
     # Every number that may appear in section, headline, bullets or source.
     figures: list[str] = field(default_factory=list)
+    # Watch slide only: the reading behind each table row, in row order, so
+    # verify can re-read it from the warehouse and re-test its threshold.
+    evidence: list[Evidence] = field(default_factory=list)
 
 
 @dataclass
@@ -428,6 +445,75 @@ def pressure_slide(
     )
 
 
+WATCH_SERIES = ["ISRATIO", "AMTMNO", "TSIFRGHT", "GSCPI"]
+WATCH_HEADER = ["Watch item", "Reading", "Quarter", "Value", "Trigger"]
+NO_RULE = "No rule triggered"
+
+
+def watch_slide(
+    quarter: str, items: list[WatchItem], retrieved: str
+) -> SlideContent:
+    """Risks and watch list: one table row per reading that tripped a rule."""
+    q = quarter_label(quarter)
+    n_rules, n_hit = str(len(WATCH_RULES)), str(len(items))
+    evidence = [e for item in items for e in item.evidence]
+    rows = [
+        [item.title, e.label, quarter_label(e.quarter), e.text, trigger_text(e.test)]
+        for item in items
+        for e in item.evidence
+    ]
+    if items:
+        head = f"Watch next after {q}: " + "; ".join(i.title.lower() for i in items)
+        table = TableSpec(list(WATCH_HEADER), rows, widths=[0.28, 0.24, 0.14, 0.12, 0.22])
+    else:
+        head = f"{NO_RULE} in {q}: nothing on the watch list this quarter"
+        table = None
+    bullets = [f"{n_hit} of {n_rules} written rules triggered. The rules:"]
+    bullets += [f"{title}: {rule}." for _, title, rule in WATCH_RULES]
+    # The thresholds quoted in the rule bullets, formatted as in trigger_text.
+    figures = [
+        n_hit,
+        n_rules,
+        fmt.signed(THRESHOLDS["ratio_move"], 2),
+        fmt.pct(-THRESHOLDS["level_move_pct"]),
+        fmt.signed(THRESHOLDS["gscpi_high"], 1),
+    ]
+    rule_lines = "\n".join(f"- {rid}: {title}: {rule}." for rid, title, rule in WATCH_RULES)
+    if items:
+        found = "\n".join(
+            f"- {i.rule}: " + ", ".join(f"{e.series_id} {e.measure} {quarter_label(e.quarter)} = "
+                                         f"{e.text}" for e in i.evidence)
+            for i in items
+        )
+    else:
+        found = f"- {NO_RULE}."
+    notes = (
+        f"Finding: {head}.\n"
+        "Each watch item comes from a written rule in findings.py (WATCH_RULES) "
+        "using the same thresholds as the other slides. A rule either triggers or "
+        "not; nothing here is a forecast.\n"
+        f"Rules checked for {q}:\n{rule_lines}\n"
+        f"Triggered, with the readings in the table:\n{found}\n"
+        "Stock building is the ratio rule plus falling orders, so when it triggers "
+        "the ratio rule triggers too and both are listed.\n"
+        "Readings are quarter averages of monthly values: QoQ is the change on the "
+        "previous quarter, in points for the ratio and percent for orders and freight.\n"
+        + _calc_note(WATCH_SERIES)
+    )
+    return SlideContent(
+        key="watch",
+        section=f"Risks and watch list | {q}",
+        headline=head,
+        source=_source_line(WATCH_SERIES, retrieved),
+        notes=notes,
+        series_ids=list(WATCH_SERIES),
+        bullets=bullets,
+        table=table,
+        figures=figures + [retrieved],
+        evidence=evidence,
+    )
+
+
 def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
     hist = {sid: wh.history(sid, quarter, CHART_QUARTERS) for sid in DECK_SERIES}
     findings = all_findings(hist)
@@ -440,5 +526,6 @@ def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
         inventory_slide(quarter, hist, retrieved),
         freight_slide(quarter, hist, freight, retrieved),
         pressure_slide(quarter, hist, pressure, retrieved),
+        watch_slide(quarter, watch_items(hist), retrieved),
     ]
     return DeckContent(quarter, retrieved, slides)

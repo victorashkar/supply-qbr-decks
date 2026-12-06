@@ -134,11 +134,17 @@ def _table(slide, spec: TableSpec, where: str = "table"):
     frame = slide.shapes.add_table(n_rows, n_cols, left, top, width, height)
     frame.name = "Table"
     table = frame.table
-    first_w = int(width * 0.4) if n_cols > 3 else int(width * 0.5)
-    other_w = int((width - first_w) / (n_cols - 1))
-    table.columns[0].width = first_w
-    for c in range(1, n_cols):
-        table.columns[c].width = other_w
+    if spec.widths is not None:
+        if len(spec.widths) != n_cols:
+            raise ValueError(f"{len(spec.widths)} column widths for {n_cols} columns")
+        for c, frac in enumerate(spec.widths):
+            table.columns[c].width = int(width * frac)
+    else:
+        first_w = int(width * 0.4) if n_cols > 3 else int(width * 0.5)
+        other_w = int((width - first_w) / (n_cols - 1))
+        table.columns[0].width = first_w
+        for c in range(1, n_cols):
+            table.columns[c].width = other_w
     for r, row in enumerate([spec.header] + spec.rows):
         for c, text in enumerate(row):
             cell = table.cell(r, c)
@@ -167,7 +173,10 @@ def render_slide(prs, content: SlideContent):
         if content.table is not None:
             _table(slide, content.table, "chart")
         if content.bullets:
-            _textbox(slide, "Body", "side", content.bullets, 14, NAVY)
+            # With nothing in the main region (an empty watch list), the text
+            # takes the main region instead of the narrow side column.
+            where = "side" if content.table is not None else "chart"
+            _textbox(slide, "Body", where, content.bullets, 14, NAVY)
     _textbox(slide, "Source", "source", [content.source], 9, GREY)
     slide.notes_slide.notes_text_frame.text = content.notes
     return slide

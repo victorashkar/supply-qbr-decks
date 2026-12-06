@@ -12,6 +12,10 @@ Checks, per slide:
   * the reported quarter, and only it, is drawn in the accent colour;
   * threshold series (the GSCPI +1.0 and -1.0 lines) follow the data series,
     and every point equals the value in findings.THRESHOLDS;
+  * watch list rows: each reading is read again from DuckDB by series,
+    quarter and field, re-formatted and compared with the Value cell, and
+    re-tested against its threshold in findings.THRESHOLDS; the Trigger cell
+    must state that threshold. An empty watch list must have no table;
   * speaker notes are non-empty and name every series on the slide.
 
 A "figure" is one number token in slide text, one numeric table cell, or one
@@ -30,7 +34,7 @@ from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from .content import DeckContent, SlideContent
-from .findings import THRESHOLDS
+from .findings import THRESHOLDS, passes, reading_text, trigger_text
 from .template import ACCENT, CONTENT_LAYOUT
 from .warehouse import Warehouse, quarter_label
 
@@ -151,7 +155,9 @@ def _check_table(rep: SlideReport, slide, content: SlideContent) -> None:
     for r, row in enumerate(want):
         for c, cell_want in enumerate(row):
             got = table.cell(r, c).text
-            if r > 0 and c > 0:
+            # A body cell holding a number is a figure; text cells such as a
+            # quarter label or "New orders QoQ" are labels and must still match.
+            if r > 0 and c > 0 and number_tokens(cell_want):
                 rep.check(got == cell_want, f"slide {rep.index} cell ({r},{c}): {got!r} != {cell_want!r}")
             elif got != cell_want:
                 rep.errors.append(f"slide {rep.index} label ({r},{c}): {got!r} != {cell_want!r}")
@@ -236,6 +242,36 @@ def _check_thresholds(rep: SlideReport, got_series, thresholds, n: int) -> None:
             )
 
 
+def _check_watch(rep: SlideReport, slide, content: SlideContent, wh: Warehouse) -> None:
+    """Trace every watch-list reading back to the warehouse and its threshold.
+
+    The table cells are already counted as figures by _check_table; these are
+    extra checks that report errors without counting the cells twice.
+    """
+    if content.key != "watch":
+        return
+    shape = _shape(slide, "Table")
+    if not content.evidence:
+        if shape is not None:
+            rep.errors.append(f"slide {rep.index}: empty watch list should have no table")
+        return
+    if shape is None or not shape.has_table or len(shape.table.rows) != len(content.evidence) + 1:
+        rep.errors.append(f"slide {rep.index}: watch table does not have one row per reading")
+        return
+    table = shape.table
+    for i, ev in enumerate(content.evidence, start=1):
+        value = getattr(wh.quarter(ev.series_id, ev.quarter), ev.measure)
+        where = f"slide {rep.index} watch row {i} ({ev.series_id} {ev.quarter} {ev.measure})"
+        if not passes(ev.test, value):
+            rep.errors.append(f"{where}: {value} does not meet {trigger_text(ev.test)}")
+        if table.cell(i, 2).text != quarter_label(ev.quarter):
+            rep.errors.append(f"{where}: quarter cell {table.cell(i, 2).text!r}")
+        if value is None or table.cell(i, 3).text != reading_text(ev.measure, value):
+            rep.errors.append(f"{where}: value cell {table.cell(i, 3).text!r} != data {value}")
+        if table.cell(i, 4).text != trigger_text(ev.test):
+            rep.errors.append(f"{where}: trigger cell {table.cell(i, 4).text!r}")
+
+
 def _check_notes(rep: SlideReport, slide, content: SlideContent) -> None:
     if not slide.has_notes_slide:
         rep.errors.append(f"slide {rep.index}: no speaker notes")
@@ -272,6 +308,7 @@ def verify_deck(path: Path, wh: Warehouse, deck: DeckContent) -> DeckReport:
         _check_text(rep, slide, content)
         _check_table(rep, slide, content)
         _check_chart(rep, slide, content, wh, deck.quarter)
+        _check_watch(rep, slide, content, wh)
         _check_notes(rep, slide, content)
         report.slides.append(rep)
     return report

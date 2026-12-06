@@ -37,7 +37,7 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     wh, deck, path = built
     report = verify_deck(path, wh, deck)
     assert report.ok, report.errors
-    summary, demand, inventory, freight, pressure = report.slides
+    summary, demand, inventory, freight, pressure, watch = report.slides
     # Summary: 3 headline numbers + 5 bullet numbers (orders 1.7%, ratio 1.30
     # and 1.28, freight +0.4%, GSCPI -1.50) + 1 date in the source line = 9
     # text figures, plus 5 rows x 3 numeric columns = 15 cells.
@@ -59,8 +59,12 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     # 1 row x 4 numeric cells = 4, and 12 GSCPI points + 2 thresholds x 12 = 36.
     assert pressure.chart_points == 36
     assert pressure.checked == 9 + 4 + 36
-    # 24 + 19 + 36 + 19 + 49 = 147
-    assert report.summary_line() == "verify: 147 of 147 figures match"
+    # Watch list (no rule triggers on this fixture, so no table): bullet 1
+    # "0", "4"; rule bullets "+0.01", "-1.0%", "+0.01", "-1.0%", "+1.0"; date
+    # = 8 text figures.
+    assert watch.checked == 8 and watch.chart_points == 0
+    # 24 + 19 + 36 + 19 + 49 + 8 = 155
+    assert report.summary_line() == "verify: 155 of 155 figures match"
 
 
 def test_chart_is_native_with_embedded_workbook(built):
