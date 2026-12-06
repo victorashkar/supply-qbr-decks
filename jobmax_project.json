@@ -8,6 +8,7 @@
     "dbt",
     "pandas",
     "pytest",
+    "Docker",
     "GitHub Actions"
   ],
   "targets": [
@@ -16,11 +17,11 @@
     "data storytelling"
   ],
   "bullets": [
-    "Built Python/dbt-DuckDB QBR deck pipeline for 4 quarters; 671/671 figures verified, text-fit and overlap checks"
+    "Built Python/dbt-DuckDB QBR deck pipeline, one-command Docker run; 671/671 figures verified across 4 quarters"
   ],
   "summary": {
     "what": "A Python tool that builds quarterly business review PowerPoint decks about the US supply chain from public FRED and New York Fed data, with native editable charts and tables, speaker notes and one slide master, then verifies every figure on the saved deck against the data; example decks for four quarters (2021 pressure peak, 2023 inventory build, Q3 2025, latest) are committed.",
-    "how": "A fetch script stores the raw downloads with checksums and a small committed extract; a dbt-duckdb project rolls months into complete quarters with quarter-over-quarter and year-over-year changes and runs 26 schema tests (ranges per series, unique quarters, three months per quarter); rules with written thresholds produce the sentences; python-pptx draws the slides; a verifier reopens the .pptx and compares text, table cells and chart XML values with the database; the saved zip is re-packed with fixed entry times and pinned chart workbook dates, so rebuilding a quarter gives the same SHA-256.",
+    "how": "A fetch script stores the raw downloads with checksums and a small committed extract; a dbt-duckdb project rolls months into complete quarters with quarter-over-quarter and year-over-year changes and runs 26 schema tests (ranges per series, unique quarters, three months per quarter); rules with written thresholds produce the sentences; python-pptx draws the slides; a verifier reopens the .pptx and compares text, table cells and chart XML values with the database; the saved zip is re-packed with fixed entry times and pinned chart workbook dates, so rebuilding a quarter gives the same SHA-256; a Dockerfile with pinned library versions runs the whole build and verify in one command, and CI runs it.",
     "hardest": "Making the deck checkable: every number goes through one formatting module, each slide declares the figures it may show, and the verifier reads chart values back out of the chart XML and compares them with DuckDB, so a hand edit or stale deck fails. Also choosing points instead of percent for the GSCPI, which crosses zero.",
     "say": "I built a tool that produces the quarterly business review deck as a build output instead of by hand. Every chart is a native PowerPoint chart, every slide has notes saying how the number was calculated, and a verifier reopens the file and checks all 167 figures on the latest deck against the SQL results and the download record, so the numbers cannot drift from the source."
   }

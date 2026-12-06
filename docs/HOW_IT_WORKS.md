@@ -334,6 +334,25 @@ same deck twice on clocks three days apart and checks the two fingerprints
 are equal, and the benchmark reports how many different fingerprints its
 runs produced (one).
 
+## One command on a new computer
+
+Normally the tool needs Python and a dozen libraries installed in the right
+versions. The `Dockerfile` is a recipe for a sealed box (a container image)
+that already holds Python, the exact library versions, the code, the SQL
+models and the committed data. Someone with only Docker installed types:
+
+```
+docker build -t supply-qbr .
+docker run --rm -v "$PWD/out:/out" supply-qbr
+```
+
+The first line packs the box; the second opens it, runs the data checks
+(26 of 26 passed), builds the latest deck into the `out` folder and checks
+it (167 of 167 figures match). Because the library versions in the box are
+the same ones the committed decks were made with, the deck that comes out
+is the same file, byte for byte, as `artifacts/supply-qbr-2026Q3.pptx`.
+Every change to the project is also run this way on GitHub's machines.
+
 ## Four quarters, one format
 
 `artifacts/` holds four example decks, written by one command:
