@@ -49,6 +49,18 @@ def quarter_label(quarter: str) -> str:
     return f"Q{qtr} {year}"
 
 
+_ROW_COLUMNS = (
+    "series_id, quarter, avg_value, prev_q_value, qoq_diff, qoq_pct, "
+    "prev_y_value, yoy_diff, yoy_pct"
+)
+
+
+def quarter_index(quarter: str) -> int:
+    """Running quarter number (year * 4 + quarter - 1), the qidx column dbt writes."""
+    year, qtr = parse_quarter(quarter)
+    return year * 4 + qtr - 1
+
+
 class Warehouse:
     """Read-only view of the DuckDB file built by the dbt project in dbt/.
 
@@ -88,9 +100,7 @@ class Warehouse:
 
     def quarters(self, series_id: str) -> list[QuarterRow]:
         rows = self.con.execute(
-            "SELECT series_id, quarter, avg_value, prev_q_value, qoq_diff, qoq_pct, "
-            "prev_y_value, yoy_diff, yoy_pct FROM quarterly WHERE series_id = ? "
-            "ORDER BY qidx",
+            f"SELECT {_ROW_COLUMNS} FROM quarterly WHERE series_id = ? ORDER BY qidx",
             [series_id],
         ).fetchall()
         return [QuarterRow(*r) for r in rows]
@@ -98,26 +108,44 @@ class Warehouse:
     def quarter(self, series_id: str, quarter: str) -> QuarterRow:
         parse_quarter(quarter)
         row = self.con.execute(
-            "SELECT series_id, quarter, avg_value, prev_q_value, qoq_diff, qoq_pct, "
-            "prev_y_value, yoy_diff, yoy_pct FROM quarterly "
-            "WHERE series_id = ? AND quarter = ?",
+            f"SELECT {_ROW_COLUMNS} FROM quarterly WHERE series_id = ? AND quarter = ?",
             [series_id, quarter],
         ).fetchone()
         if row is None:
-            have = self.con.execute(
-                "SELECT n_months FROM quarter_coverage WHERE series_id = ? AND quarter = ?",
-                [series_id, quarter],
-            ).fetchone()
-            months = have[0] if have else 0
-            raise IncompleteQuarterError(
-                f"{series_id} {quarter} has {months} of 3 months; refusing to report it"
-            )
+            self._refuse(series_id, quarter)
         return QuarterRow(*row)
 
+    def _refuse(self, series_id: str, quarter: str) -> None:
+        have = self.con.execute(
+            "SELECT n_months FROM quarter_coverage WHERE series_id = ? AND quarter = ?",
+            [series_id, quarter],
+        ).fetchone()
+        months = have[0] if have else 0
+        raise IncompleteQuarterError(
+            f"{series_id} {quarter} has {months} of 3 months; refusing to report it"
+        )
+
     def history(self, series_id: str, end_quarter: str, n: int) -> list[QuarterRow]:
-        """The n complete quarters ending at end_quarter, oldest first."""
-        start = shift_quarter(end_quarter, -(n - 1))
-        return [self.quarter(series_id, shift_quarter(start, i)) for i in range(n)]
+        """The n complete quarters ending at end_quarter, oldest first.
+
+        One range query on qidx fetches all n rows. If any quarter in the
+        range is not in the quarterly table (no months, or fewer than three),
+        the oldest such quarter is refused with the same error as quarter().
+        """
+        if n < 1:
+            raise ValueError(f"history needs at least one quarter, got n={n}")
+        end = quarter_index(end_quarter)
+        start = end - (n - 1)
+        rows = self.con.execute(
+            f"SELECT {_ROW_COLUMNS}, qidx FROM quarterly "
+            "WHERE series_id = ? AND qidx BETWEEN ? AND ? ORDER BY qidx",
+            [series_id, start, end],
+        ).fetchall()
+        got = [r[-1] for r in rows]
+        if got != list(range(start, end + 1)):
+            missing = next(i for i in range(start, end + 1) if i not in set(got))
+            self._refuse(series_id, f"{missing // 4}Q{missing % 4 + 1}")
+        return [QuarterRow(*r[:-1]) for r in rows]
 
     def latest_complete_quarter(self, series_ids: list[str]) -> str:
         """Newest quarter that is complete for every listed series."""

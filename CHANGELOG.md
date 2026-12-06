@@ -5,6 +5,14 @@ at the first release.
 
 ## [Unreleased]
 
+### Changed
+- Each series' 12-quarter chart history is read with one range query
+  instead of one query per quarter (60 queries to 5 for slide content, 109
+  to 10 for verification). A missing or incomplete quarter anywhere in the
+  range is still refused and named. On the committed extract the median
+  content time went from 12.3 ms to 2.6 ms and verify from 35.6 ms to
+  18.1 ms; the deck bytes are unchanged.
+
 ### Added
 - Rebuilding the same quarter from the same data now writes a byte-identical
   .pptx: zip entries are stamped with the data retrieval date in a fixed

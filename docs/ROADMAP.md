@@ -22,7 +22,7 @@ per item, in this order.
    (done).
 7. Byte-identical rebuilds of the same quarter (done).
 8. Fetch quarterly history in one query per series; report the timing
-   change from the benchmark.
+   change from the benchmark (done).
 9. Commit example decks for several past quarters.
 10. Per-slide verify report with JSON output.
 11. Check that text fits its region and shapes stay on the slide.
