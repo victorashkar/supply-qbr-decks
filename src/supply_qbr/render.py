@@ -47,12 +47,46 @@ def _textbox(slide, name: str, where: str, lines: list[str], size: int, colour, 
     return box
 
 
+CHART_TYPES = {
+    "line": XL_CHART_TYPE.LINE_MARKERS,
+    "column": XL_CHART_TYPE.COLUMN_CLUSTERED,
+}
+
+
+def _style_line_series(series, colour, highlight_index: int) -> None:
+    series.smooth = False
+    series.format.line.color.rgb = colour
+    series.format.line.width = Pt(2.25)
+    series.marker.style = XL_MARKER_STYLE.CIRCLE
+    series.marker.size = 5
+    series.marker.format.fill.solid()
+    series.marker.format.fill.fore_color.rgb = colour
+    series.marker.format.line.color.rgb = colour
+    # Highlight the reported quarter with a larger accent marker.
+    point = series.points[highlight_index]
+    point.marker.style = XL_MARKER_STYLE.CIRCLE
+    point.marker.size = 10
+    point.marker.format.fill.solid()
+    point.marker.format.fill.fore_color.rgb = ACCENT
+    point.marker.format.line.color.rgb = ACCENT
+
+
+def _style_column_series(series, colour, highlight_index: int) -> None:
+    series.invert_if_negative = False
+    series.format.fill.solid()
+    series.format.fill.fore_color.rgb = colour
+    # Highlight the reported quarter by filling its column in the accent colour.
+    point = series.points[highlight_index]
+    point.format.fill.solid()
+    point.format.fill.fore_color.rgb = ACCENT
+
+
 def _chart(slide, spec: ChartSpec, where: str = "chart"):
     data = CategoryChartData(number_format=spec.number_format)
     data.categories = spec.categories
     for _, name, values in spec.series:
         data.add_series(name, values)
-    frame = slide.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, *region(where), data)
+    frame = slide.shapes.add_chart(CHART_TYPES[spec.kind], *region(where), data)
     frame.name = "Chart"
     chart = frame.chart
     chart.has_legend = True
@@ -66,23 +100,13 @@ def _chart(slide, spec: ChartSpec, where: str = "chart"):
     chart.value_axis.has_major_gridlines = True
     chart.value_axis.major_gridlines.format.line.color.rgb = GREY
     chart.value_axis.major_gridlines.format.line.width = Pt(0.25)
+    if spec.kind == "column":
+        # Column length encodes the value, so the axis must start at zero.
+        chart.value_axis.minimum_scale = 0
+        chart.plots[0].gap_width = 60
+    style = _style_column_series if spec.kind == "column" else _style_line_series
     for i, series in enumerate(chart.plots[0].series):
-        colour = SERIES_COLOURS[i % len(SERIES_COLOURS)]
-        series.smooth = False
-        series.format.line.color.rgb = colour
-        series.format.line.width = Pt(2.25)
-        series.marker.style = XL_MARKER_STYLE.CIRCLE
-        series.marker.size = 5
-        series.marker.format.fill.solid()
-        series.marker.format.fill.fore_color.rgb = colour
-        series.marker.format.line.color.rgb = colour
-        # Highlight the reported quarter with a larger accent marker.
-        point = series.points[spec.highlight_index]
-        point.marker.style = XL_MARKER_STYLE.CIRCLE
-        point.marker.size = 10
-        point.marker.format.fill.solid()
-        point.marker.format.fill.fore_color.rgb = ACCENT
-        point.marker.format.line.color.rgb = ACCENT
+        style(series, SERIES_COLOURS[i % len(SERIES_COLOURS)], spec.highlight_index)
     return frame
 
 

@@ -5,8 +5,11 @@ Checks, per slide:
   * the headline, section, body and source text equal the expected text, and
     every number token found in that text is one the slide is allowed to show;
   * every table cell equals the expected cell;
-  * every chart category and point equals the quarter average from DuckDB,
+  * the chart is the expected native type (line with markers or clustered
+    column), and every category and point read back from the chart XML
+    equals the quarter average from DuckDB divided by the chart's scale,
     read straight from the warehouse (not from the content objects);
+  * the reported quarter, and only it, is drawn in the accent colour;
   * speaker notes are non-empty and name every series on the slide.
 
 A "figure" is one number token in slide text, one numeric table cell, or one
@@ -21,10 +24,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pptx import Presentation
+from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from .content import DeckContent, SlideContent
-from .template import CONTENT_LAYOUT
+from .template import ACCENT, CONTENT_LAYOUT
 from .warehouse import Warehouse, quarter_label
 
 # Quarter labels ("Q3 2026") are names, not figures; dates are figures.
@@ -33,6 +37,7 @@ NUMBER_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\$?[+-]?\d+(?:\.\d+)?(?:bn|%)?")
 # Words in fixed explanatory text that contain digits but are not data.
 STATIC_TOKENS = {"2000", "100"}
 TOLERANCE = 1e-9
+CHART_TYPES = {"line": XL_CHART_TYPE.LINE_MARKERS, "column": XL_CHART_TYPE.COLUMN_CLUSTERED}
 
 
 def number_tokens(text: str) -> list[str]:
@@ -146,6 +151,20 @@ def _check_table(rep: SlideReport, slide, content: SlideContent) -> None:
                 rep.errors.append(f"slide {rep.index} label ({r},{c}): {got!r} != {cell_want!r}")
 
 
+def accent_points(series) -> list[int]:
+    """Indexes of the points the chart XML draws in the accent colour.
+
+    A highlighted point is a <c:dPt> element under the series with its own
+    fill (columns) or marker fill (lines); read it from the XML directly.
+    """
+    out = []
+    for dpt in series._element.xpath("./c:dPt"):
+        colours = dpt.xpath(".//a:srgbClr/@val")
+        if str(ACCENT) in colours:
+            out.append(int(dpt.xpath("./c:idx/@val")[0]))
+    return sorted(out)
+
+
 def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, quarter: str) -> None:
     if content.chart is None:
         return
@@ -153,8 +172,13 @@ def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, 
     if shape is None or not shape.has_chart:
         rep.errors.append(f"slide {rep.index}: chart missing")
         return
+    spec = content.chart
+    if shape.chart.chart_type != CHART_TYPES[spec.kind]:
+        rep.errors.append(
+            f"slide {rep.index}: chart type {shape.chart.chart_type} is not a {spec.kind} chart"
+        )
     plot = shape.chart.plots[0]
-    n = len(content.chart.categories)
+    n = len(spec.categories)
     want_cats = [quarter_label(r.quarter) for r in wh.history(content.chart.series[0][0], quarter, n)]
     if list(plot.categories) != want_cats:
         rep.errors.append(f"slide {rep.index}: chart categories differ")
@@ -165,7 +189,12 @@ def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, 
     for series, (sid, name, _) in zip(got_series, content.chart.series):
         if series.name != name:
             rep.errors.append(f"slide {rep.index}: series name {series.name!r} != {name!r}")
-        truth = [r.avg_value for r in wh.history(sid, quarter, n)]
+        truth = [r.avg_value / spec.scale for r in wh.history(sid, quarter, n)]
+        if accent_points(series) != [spec.highlight_index]:
+            rep.errors.append(
+                f"slide {rep.index}: {sid} accent points {accent_points(series)}, "
+                f"want [{spec.highlight_index}]"
+            )
         values = list(series.values)
         if len(values) != len(truth):
             rep.errors.append(f"slide {rep.index}: {sid} has {len(values)} points, want {len(truth)}")

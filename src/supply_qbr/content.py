@@ -27,13 +27,28 @@ SHORT_NAMES = {
 }
 
 
+CHART_KINDS = ("line", "column")
+
+
 @dataclass
 class ChartSpec:
     categories: list[str]
-    # (series_id, display name, values) - values are unrounded quarter averages.
+    # (series_id, display name, values) - values are unrounded quarter averages
+    # divided by `scale`.
     series: list[tuple[str, str, list[float]]]
     number_format: str
     highlight_index: int
+    # "line": line with markers; "column": clustered columns.
+    kind: str = "line"
+    # Warehouse value / scale = plotted value. New orders are stored in
+    # millions of dollars and plotted in billions, so scale = 1000.
+    scale: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.kind not in CHART_KINDS:
+            raise ValueError(f"chart kind must be one of {CHART_KINDS}, got {self.kind!r}")
+        if self.scale <= 0:
+            raise ValueError("chart scale must be positive")
 
 
 @dataclass

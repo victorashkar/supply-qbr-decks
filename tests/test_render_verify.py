@@ -128,3 +128,20 @@ def test_deck_labelled_for_another_quarter_is_rejected(built):
 def test_number_tokens_skip_quarter_labels_and_keep_dates():
     text = "Q3 2026: orders up 1.2%, $668.8bn; retrieved 2026-12-06; index 2000 = 100"
     assert number_tokens(text) == ["1.2%", "$668.8bn", "2026-12-06"]
+
+
+def test_line_chart_highlights_only_the_reported_quarter(built):
+    _, _, path = built
+    from supply_qbr.verify import accent_points
+
+    chart = _shape(Presentation(path).slides[1], "Chart").chart
+    assert [accent_points(s) for s in chart.plots[0].series] == [[11], [11]]
+
+
+def test_chart_spec_rejects_unknown_kind_and_bad_scale():
+    from supply_qbr.content import ChartSpec
+
+    with pytest.raises(ValueError, match="chart kind"):
+        ChartSpec(["Q1 2024"], [], "0", 0, kind="pie")
+    with pytest.raises(ValueError, match="scale"):
+        ChartSpec(["Q1 2024"], [], "0", 0, kind="column", scale=0)
