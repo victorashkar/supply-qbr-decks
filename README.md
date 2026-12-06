@@ -15,6 +15,16 @@ pressure, risks and watch list, and method and sources), and example decks
 for four quarters are committed. Remaining work is
 listed in [docs/ROADMAP.md](docs/ROADMAP.md).
 
+![Executive summary slide of the Q3 2026 deck](docs/slide-summary.png)
+
+![Inventory slide of the Q3 2026 deck: native line chart of the two inventories-to-sales ratios, quarter table and notes](docs/slide-inventory.png)
+
+*The executive summary and inventory slides of `artifacts/supply-qbr-2026Q3.pptx`,
+drawn by headless LibreOffice with `python scripts/render_slides.py`. All
+seven slides, three seconds each:*
+
+![All seven slides of the Q3 2026 deck in turn](docs/slides.gif)
+
 ![Terminal output of building and verifying the Q3 2026 deck](docs/verify-output.svg)
 
 *Real output of the two commands shown, captured by `python scripts/capture_terminal.py`.*
@@ -108,6 +118,7 @@ flowchart LR
 | `layout.py` | Character budgets from font and box size; shapes on the slide and not overlapping |
 | `verify.py` | Reopens a saved deck and checks it against the data and the layout |
 | `cli.py` | `supply-qbr build`, `build-all`, `verify` and `dbt-report` |
+| `scripts/render_slides.py` | Draws the latest committed deck as PNG and GIF with headless LibreOffice |
 
 ## Results
 
@@ -263,7 +274,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 178 tests, offline
+pytest -q                                   # 191 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -277,6 +288,39 @@ python scripts/fetch_data.py --check        # optional: list new months, revisio
 python scripts/fetch_data.py                # optional: download fresh data and rewrite the extract (needs internet)
 python benchmarks/bench.py --runs 10
 ```
+
+### Slide images
+
+```
+python scripts/render_slides.py             # needs soffice (LibreOffice) and pdftoppm (poppler) on PATH
+```
+
+It takes the latest deck in `artifacts/` (by the quarter in its file name),
+has LibreOffice convert it to PDF, draws each page as a 1600 x 900 PNG
+(120 dpi) and picks slides by the section label printed on them. It writes
+`docs/slide-summary.png`, `docs/slide-inventory.png`, `docs/slides.gif`
+(960 x 540, all seven slides) and `docs/slide-render.json`, which records the
+SHA-256 of the deck the images came from; a test checks that it is the
+committed deck. Without LibreOffice installed, run the same script in the
+render image (Debian's LibreOffice, poppler and the Carlito font):
+
+```
+docker build -f docker/render.Dockerfile -t supply-qbr-render .
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" supply-qbr-render
+```
+
+The committed images were made this way with LibreOffice 26.8.3.1 on the
+laptop above; three runs took 1.87 to 1.94 s each and wrote byte-identical
+PNGs and GIF. CI's `render` job installs LibreOffice on Ubuntu, renders the
+deck into `build/render/` and uploads it as the `rendered-slides` artifact.
+After a new quarter's deck is committed, rerun the script and commit the
+images.
+
+The render showed one thing the verifier cannot see: on the pressure slide
+the quarter labels sit on the zero line inside the chart, because the GSCPI
+goes negative and the category axis crosses at zero, so the labels run
+across the line where it dips below zero. The layout check only measures
+shapes and text boxes, not what is drawn inside a chart.
 
 ### With Docker
 
@@ -339,8 +383,11 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
   retrieval date in `data/extract/provenance.json`, not later revisions.
 - The findings rules describe what moved; they do not forecast and do not
   explain causes.
-- The rendering has been checked by reopening with python-pptx, not yet by a
-  screenshot of PowerPoint or LibreOffice output.
+- The slide images are LibreOffice's drawing, not PowerPoint's. Calibri is
+  replaced by Carlito, which has the same letter widths, so lines break in
+  the same places, but chart styling can differ in detail. The images are
+  checked for the right slide and the deck's hash, not compared pixel by
+  pixel, since another LibreOffice version draws slightly different pixels.
 - Text fit is an estimate (half the font size per character), not
   PowerPoint's own text layout with Calibri's real letter widths: a line of
   wide capitals could overflow and pass, and narrow text could fail early.

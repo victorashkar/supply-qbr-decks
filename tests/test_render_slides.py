@@ -122,6 +122,12 @@ def test_committed_gif_steps_through_every_slide():
         assert gif.info["duration"] == info["seconds_per_slide"] * 1000
 
 
+def test_readme_embeds_the_images():
+    readme = (ROOT / "README.md").read_text()
+    for name in [*rs.STILLS, rs.GIF_NAME]:
+        assert f"](docs/{name})" in readme
+
+
 def test_ci_render_job_runs_the_script_and_requires_the_render_test():
     import yaml
 
