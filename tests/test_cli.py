@@ -1,0 +1,30 @@
+import json
+import shutil
+
+from supply_qbr.cli import main
+from tests.conftest import FIXTURES
+
+
+def _data_dir(tmp_path):
+    d = tmp_path / "data"
+    d.mkdir()
+    shutil.copy(FIXTURES / "synthetic_full.csv", d / "monthly.csv")
+    (d / "provenance.json").write_text(json.dumps({"retrieved": "2026-12-06"}))
+    return d
+
+
+def test_build_latest_then_verify(tmp_path, capsys):
+    data = _data_dir(tmp_path)
+    out = tmp_path / "out"
+    assert main(["build", "--data", str(data), "--out", str(out)]) == 0
+    assert (out / "supply-qbr-2024Q4.pptx").exists()
+    assert main(["verify", str(out / "supply-qbr-2024Q4.pptx"), "--data", str(data)]) == 0
+    printed = capsys.readouterr().out
+    assert "verify: 60 of 60 figures match" in printed
+
+
+def test_incomplete_quarter_exits_with_error(tmp_path, capsys):
+    data = _data_dir(tmp_path)
+    code = main(["build", "--quarter", "2025Q1", "--data", str(data), "--out", str(tmp_path)])
+    assert code == 2
+    assert "0 of 3 months" in capsys.readouterr().err
