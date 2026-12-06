@@ -1,0 +1,217 @@
+"""Decide what goes on each slide, from the warehouse, before any drawing.
+
+This module is pure: it reads quarterly rows and returns SlideContent
+objects (headline, table cells, chart series, notes, and the list of figures
+each slide is allowed to show). render.py draws them; verify.py checks a
+saved deck against them and against the warehouse.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from . import fmt
+from .findings import Finding, all_findings, headline, ratio_trend
+from .sources import SERIES
+from .warehouse import QuarterRow, Warehouse, quarter_label, shift_quarter
+
+DECK_SERIES = ["AMTMNO", "ISRATIO", "RETAILIRSA", "TSIFRGHT", "GSCPI"]
+CHART_QUARTERS = 12
+
+SHORT_NAMES = {
+    "AMTMNO": "New orders, manufacturing",
+    "ISRATIO": "Inventories/sales, all business",
+    "RETAILIRSA": "Inventories/sales, retail",
+    "TSIFRGHT": "Freight index (TSI)",
+    "GSCPI": "Supply chain pressure (GSCPI)",
+}
+
+
+@dataclass
+class ChartSpec:
+    categories: list[str]
+    # (series_id, display name, values) - values are unrounded quarter averages.
+    series: list[tuple[str, str, list[float]]]
+    number_format: str
+    highlight_index: int
+
+
+@dataclass
+class TableSpec:
+    header: list[str]
+    rows: list[list[str]]
+
+
+@dataclass
+class SlideContent:
+    key: str
+    section: str
+    headline: str
+    source: str
+    notes: str
+    series_ids: list[str]
+    bullets: list[str] = field(default_factory=list)
+    chart: ChartSpec | None = None
+    table: TableSpec | None = None
+    # Every number that may appear in section, headline, bullets or source.
+    figures: list[str] = field(default_factory=list)
+
+
+@dataclass
+class DeckContent:
+    quarter: str
+    retrieved: str
+    slides: list[SlideContent]
+
+
+def level_text(series_id: str, value: float) -> str:
+    kind = SERIES[series_id].kind
+    if series_id == "AMTMNO":
+        return fmt.usd_bn(value)
+    if series_id == "GSCPI":
+        return fmt.sd(value)
+    if kind == "ratio":
+        return fmt.ratio(value)
+    return fmt.index(value)
+
+
+def change_text(series_id: str, row_pct: float | None, row_diff: float | None) -> str:
+    """Percent change for dollar and freight levels; points for ratios and GSCPI."""
+    if row_diff is None:
+        return "n/a"
+    if series_id in ("AMTMNO", "TSIFRGHT"):
+        return fmt.pct(row_pct)
+    return fmt.signed(row_diff, 2)
+
+
+def _source_line(series_ids: list[str], retrieved: str) -> str:
+    publishers: dict[str, list[str]] = {}
+    for sid in series_ids:
+        publishers.setdefault(SERIES[sid].publisher, []).append(sid)
+    parts = [f"{pub} ({', '.join(ids)})" for pub, ids in publishers.items()]
+    return (
+        "Source: " + "; ".join(parts) + f", retrieved {retrieved}. "
+        "Quarter = average of its three monthly values."
+    )
+
+
+def _calc_note(series_ids: list[str]) -> str:
+    lines = []
+    for sid in series_ids:
+        s = SERIES[sid]
+        how = (
+            "change in percent"
+            if sid in ("AMTMNO", "TSIFRGHT")
+            else "change in points (current minus earlier quarter)"
+        )
+        lines.append(f"{sid}: {s.name}, {s.unit}. {s.publisher}. Shown as quarter average; {how}.")
+    return "\n".join(lines)
+
+
+def summary_slide(
+    quarter: str, hist: dict[str, list[QuarterRow]], findings: list[Finding], retrieved: str
+) -> SlideContent:
+    prev_q, prev_y = shift_quarter(quarter, -1), shift_quarter(quarter, -4)
+    head = headline(quarter, findings, ("orders", "ratio", "gscpi"))
+    rows = []
+    for sid in DECK_SERIES:
+        r = hist[sid][-1]
+        rows.append(
+            [
+                SHORT_NAMES[sid],
+                level_text(sid, r.avg_value),
+                change_text(sid, r.qoq_pct, r.qoq_diff),
+                change_text(sid, r.yoy_pct, r.yoy_diff),
+            ]
+        )
+    table = TableSpec(
+        ["Indicator", quarter_label(quarter), f"vs {quarter_label(prev_q)}", f"vs {quarter_label(prev_y)}"],
+        rows,
+    )
+    bullets = [f.sentence for f in findings]
+    notes = (
+        f"Finding: {head.sentence}.\n"
+        "The table shows each indicator's quarter average. Changes are percent for new "
+        "orders and the freight index, and points for the two inventories-to-sales "
+        "ratios and the GSCPI, because a percent change of an index that crosses zero "
+        "is meaningless.\n" + _calc_note(DECK_SERIES)
+    )
+    return SlideContent(
+        key="summary",
+        section=f"Executive summary | {quarter_label(quarter)}",
+        headline=head.sentence,
+        source=_source_line(DECK_SERIES, retrieved),
+        notes=notes,
+        series_ids=list(DECK_SERIES),
+        bullets=bullets,
+        table=table,
+        figures=head.figures + [x for f in findings for x in f.figures] + [retrieved],
+    )
+
+
+def inventory_slide(
+    quarter: str, hist: dict[str, list[QuarterRow]], retrieved: str
+) -> SlideContent:
+    ids = ["ISRATIO", "RETAILIRSA"]
+    trend = ratio_trend(hist["ISRATIO"])
+    total = hist["ISRATIO"]
+    chart = ChartSpec(
+        categories=[quarter_label(r.quarter) for r in total],
+        series=[(sid, SHORT_NAMES[sid], [r.avg_value for r in hist[sid]]) for sid in ids],
+        number_format="0.00",
+        highlight_index=len(total) - 1,
+    )
+    prev_q = shift_quarter(quarter, -1)
+    rows = []
+    for sid in ids:
+        r = hist[sid][-1]
+        rows.append(
+            [
+                SHORT_NAMES[sid].split(", ")[1].capitalize(),
+                fmt.ratio(r.prev_q_value) if r.prev_q_value is not None else "n/a",
+                fmt.ratio(r.avg_value),
+                change_text(sid, None, r.qoq_diff),
+                change_text(sid, None, r.yoy_diff),
+            ]
+        )
+    table = TableSpec(
+        ["Ratio", quarter_label(prev_q), quarter_label(quarter), "QoQ", "YoY"], rows
+    )
+    last = total[-1]
+    bullets = [
+        "The ratio is months of sales held in stock: lower means leaner inventory.",
+    ]
+    figures = list(trend.figures)
+    if last.prev_y_value is not None:
+        year_ago = fmt.ratio(last.prev_y_value)
+        bullets.append(f"A year earlier the all-business ratio was {year_ago}.")
+        figures.append(year_ago)
+    notes = (
+        f"Finding: {trend.sentence}\n"
+        "Chart: quarter averages of the two monthly ratios for the last "
+        f"{len(total)} quarters; the marker in the accent colour is {quarter_label(quarter)}.\n"
+        "Table: QoQ is this quarter's average minus last quarter's; YoY is minus the "
+        "same quarter a year earlier, both in months of sales.\n" + _calc_note(ids)
+    )
+    return SlideContent(
+        key="inventory",
+        section=f"Inventory | {quarter_label(quarter)}",
+        headline=trend.sentence,
+        source=_source_line(ids, retrieved),
+        notes=notes,
+        series_ids=ids,
+        bullets=bullets,
+        chart=chart,
+        table=table,
+        figures=figures + [retrieved],
+    )
+
+
+def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
+    hist = {sid: wh.history(sid, quarter, CHART_QUARTERS) for sid in DECK_SERIES}
+    findings = all_findings(hist)
+    slides = [
+        summary_slide(quarter, hist, findings, retrieved),
+        inventory_slide(quarter, hist, retrieved),
+    ]
+    return DeckContent(quarter, retrieved, slides)
