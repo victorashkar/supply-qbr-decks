@@ -9,9 +9,9 @@ series republished by FRED, and the New York Fed's Global Supply Chain
 Pressure Index). The decks describe the US economy, not any company. They are
 not any employer's work, data or results.
 
-Status: foundation. The pipeline runs end to end for four slides (executive
-summary, demand, inventory and freight). The other three slides of the planned
-seven are listed in [docs/ROADMAP.md](docs/ROADMAP.md).
+Status: foundation. The pipeline runs end to end for five slides (executive
+summary, demand, inventory, freight and supply chain pressure). The other two
+slides of the planned seven are listed in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ![Terminal output of building and verifying the Q3 2026 deck](docs/verify-output.svg)
 
@@ -48,7 +48,9 @@ does not match the data.
    then drawn with python-pptx on one slide master.
 5. **Verify**: the saved file is reopened. Text, every table cell and every
    chart point are compared with the data; chart points are read back from
-   the chart XML and compared with the DuckDB quarter averages directly.
+   the chart XML and compared with the DuckDB quarter averages directly, and
+   the GSCPI threshold lines are compared with the thresholds in
+   `findings.py`.
 
 ## Architecture
 
@@ -91,16 +93,16 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 
 | Measure | Value |
 |---|---|
-| Figures checked by the verifier | 96 of 96 match |
-| Chart points read back from chart XML and matched | 48 |
-| Slides on the single master's layout | 4 of 4 |
+| Figures checked by the verifier | 145 of 145 match |
+| Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
+| Slides on the single master's layout | 5 of 5 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: load extract into DuckDB | 19.3 ms |
-| Median time: compute slide content | 89.9 ms |
-| Median time: write the .pptx | 24.6 ms |
-| Median time: reopen and verify | 132.2 ms |
-| Median total per deck | 265.5 ms |
-| Deck size | 48,531 bytes |
+| Median time: load extract into DuckDB | 20.2 ms |
+| Median time: compute slide content | 93.7 ms |
+| Median time: write the .pptx | 31.6 ms |
+| Median time: reopen and verify | 176.2 ms |
+| Median total per deck | 325.0 ms |
+| Deck size | 59,090 bytes |
 
 What the Q3 2026 deck says (from `artifacts/supply-qbr-2026Q3.pptx`):
 manufacturers' new orders averaged $668.8bn a month, up 1.2% on Q2 2026 and
@@ -108,8 +110,9 @@ manufacturers' new orders averaged $668.8bn a month, up 1.2% on Q2 2026 and
 to $668.8bn in Q3 2026); the total business inventories-to-sales ratio held at about
 1.35 months of sales (0.07 lower than a year earlier); the freight index fell
 1.0% on the quarter, from 136.8 to 135.3 (2000 = 100), and 2.2% on the year;
-and the GSCPI averaged 1.18 standard deviations, above
-the 1.0 threshold the deck uses for "well above its long-run average".
+and the GSCPI averaged 1.18 standard deviations, down from 1.60 in Q2 2026
+but still above the +1.0 threshold the deck uses for "well above its long-run
+average"; 2 of the last 12 quarters were above +1.0 and none below -1.0.
 
 ## How to run
 
@@ -118,22 +121,23 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 64 tests, offline
+pytest -q                                   # 73 tests, offline
 supply-qbr build --quarter latest           # writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
 python scripts/fetch_data.py                # optional: download fresh data (needs internet)
 python benchmarks/bench.py --runs 10
 ```
 
-Open the .pptx in PowerPoint: the demand column chart and the inventory
-and freight line charts are native charts (right-click, Edit Data opens the embedded
+Open the .pptx in PowerPoint: the demand column chart and the inventory,
+freight and pressure line charts are native charts (the pressure chart's
+dashed +1.0 and -1.0 lines are two more series in the same sheet) (right-click, Edit Data opens the embedded
 sheet) and the notes pane holds the calculation for every slide. How each indicator and calculation works is
 explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Limitations
 
-- Only four of the seven planned slides exist so far (summary, demand,
-  inventory and freight).
+- Only five of the seven planned slides exist so far (summary, demand,
+  inventory, freight and pressure).
 - Rebuilding the same quarter gives the same slide text, tables and chart
   values, but the .pptx bytes differ because the zip entries carry the build
   time. Byte-identical rebuilds are planned.

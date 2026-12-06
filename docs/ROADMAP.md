@@ -11,7 +11,7 @@ per item, in this order.
 1. Demand slide: native column chart of manufacturers' new orders (done).
 2. Freight slide: Transportation Services Index (done).
 3. Supply chain pressure slide: GSCPI with the +1.0 and -1.0 thresholds as
-   native chart series.
+   native chart series (done).
 4. Risks and watch list slide driven by written rules.
 5. Method and sources slide built from `data/extract/provenance.json`.
 
