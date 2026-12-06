@@ -16,6 +16,11 @@ Checks, per slide:
     quarter and field, re-formatted and compared with the Value cell, and
     re-tested against its threshold in findings.THRESHOLDS; the Trigger cell
     must state that threshold. An empty watch list must have no table;
+  * method and sources table: each row is rebuilt from sources.SERIES and the
+    provenance record (data/extract/provenance.json) and compared cell by
+    cell; the rows must cover every deck series once, each raw file's URL in
+    provenance must equal the URL in sources.py, and the dates and row count
+    in the steps text must be the ones in provenance;
   * speaker notes are non-empty and name every series on the slide.
 
 A "figure" is one number token in slide text, one numeric table cell, or one
@@ -34,7 +39,10 @@ from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from .content import DeckContent, SlideContent
+from .content import DECK_SERIES
 from .findings import THRESHOLDS, passes, reading_text, trigger_text
+from .provenance import Provenance
+from .sources import SERIES
 from .template import ACCENT, CONTENT_LAYOUT
 from .warehouse import Warehouse, quarter_label
 
@@ -272,6 +280,54 @@ def _check_watch(rep: SlideReport, slide, content: SlideContent, wh: Warehouse) 
             rep.errors.append(f"{where}: trigger cell {table.cell(i, 4).text!r}")
 
 
+def _check_method(rep: SlideReport, slide, content: SlideContent, prov: Provenance | None) -> None:
+    """Rebuild the sources table from sources.py and provenance.json.
+
+    The expected cells are built here from the two files, not taken from the
+    content objects, so a wrong row in content.py is caught as well as a hand
+    edit to the saved deck. The cells are already counted as figures by
+    _check_table; these checks add errors without counting them twice.
+    """
+    if content.key != "method":
+        return
+    if prov is None:
+        rep.errors.append(f"slide {rep.index}: no provenance to check the sources table against")
+        return
+    shape = _shape(slide, "Table")
+    if shape is None or not shape.has_table:
+        rep.errors.append(f"slide {rep.index}: sources table missing")
+        return
+    table = shape.table
+    header = [table.cell(0, c).text for c in range(len(table.columns))]
+    if header != ["Series", "Publisher", "Unit", "Licence", "Retrieved", "Vintage"]:
+        rep.errors.append(f"slide {rep.index}: sources table header {header}")
+        return
+    codes = [table.cell(r, 0).text for r in range(1, len(table.rows))]
+    if sorted(codes) != sorted(DECK_SERIES):
+        rep.errors.append(f"slide {rep.index}: sources table lists {codes}, want {DECK_SERIES}")
+    for r, code in enumerate(codes, start=1):
+        where = f"slide {rep.index} sources row {r} ({code})"
+        if code not in SERIES or code not in prov.raw_files:
+            rep.errors.append(f"{where}: not a series in sources.py and provenance.json")
+            continue
+        s = SERIES[code]
+        if prov.raw_files[code].url != s.url:
+            rep.errors.append(f"{where}: provenance URL {prov.raw_files[code].url} != sources.py {s.url}")
+        vintage = prov.gscpi_vintage if code == "GSCPI" else "Latest at retrieval"
+        want = [code, s.publisher, s.unit, s.licence, prov.retrieved, vintage]
+        for c, (name, cell) in enumerate(zip(header, want)):
+            got = table.cell(r, c).text
+            if got != cell:
+                rep.errors.append(f"{where} {name}: {got!r} != {cell!r}")
+    body = _text_of(slide, "Body") or ""
+    expected = {prov.retrieved, prov.gscpi_vintage, prov.extract_start, str(prov.rows)}
+    found = set(number_tokens(body))
+    for token in sorted(found - expected):
+        rep.errors.append(f"slide {rep.index}: steps text shows {token!r}, not in provenance")
+    for token in sorted(expected - found):
+        rep.errors.append(f"slide {rep.index}: steps text lacks provenance value {token!r}")
+
+
 def _check_notes(rep: SlideReport, slide, content: SlideContent) -> None:
     if not slide.has_notes_slide:
         rep.errors.append(f"slide {rep.index}: no speaker notes")
@@ -286,7 +342,12 @@ def _check_notes(rep: SlideReport, slide, content: SlideContent) -> None:
         rep.errors.append(f"slide {rep.index}: notes do not state the calculation")
 
 
-def verify_deck(path: Path, wh: Warehouse, deck: DeckContent) -> DeckReport:
+def verify_deck(
+    path: Path, wh: Warehouse, deck: DeckContent, provenance: Provenance | None = None
+) -> DeckReport:
+    """Check a saved deck. `provenance` is the record the sources table must
+    match; by default the one the deck content was built from."""
+    prov = provenance if provenance is not None else deck.provenance
     prs = Presentation(path)
     report = DeckReport(str(path), [])
     if len(prs.slide_masters) != 1:
@@ -309,6 +370,7 @@ def verify_deck(path: Path, wh: Warehouse, deck: DeckContent) -> DeckReport:
         _check_table(rep, slide, content)
         _check_chart(rep, slide, content, wh, deck.quarter)
         _check_watch(rep, slide, content, wh)
+        _check_method(rep, slide, content, prov)
         _check_notes(rep, slide, content)
         report.slides.append(rep)
     return report

@@ -41,6 +41,7 @@ SHORT_NAMES = {
 
 
 CHART_KINDS = ("line", "column")
+SLIDE_LAYOUTS = ("standard", "reference")
 
 
 @dataclass
@@ -80,6 +81,8 @@ class TableSpec:
     rows: list[list[str]]
     # Optional column widths as fractions of the table width.
     widths: list[float] | None = None
+    # Optional font size in points; by default 11 for wide tables, else 12.
+    font_size: int | None = None
 
 
 @dataclass
@@ -98,6 +101,13 @@ class SlideContent:
     # Watch slide only: the reading behind each table row, in row order, so
     # verify can re-read it from the warehouse and re-test its threshold.
     evidence: list[Evidence] = field(default_factory=list)
+    # "standard": chart or table on the left, text on the right.
+    # "reference": a full-width table with the text in a band below it.
+    layout: str = "standard"
+
+    def __post_init__(self) -> None:
+        if self.layout not in SLIDE_LAYOUTS:
+            raise ValueError(f"slide layout must be one of {SLIDE_LAYOUTS}, got {self.layout!r}")
 
 
 @dataclass
@@ -516,6 +526,79 @@ def watch_slide(
     )
 
 
+METHOD_HEADER = ["Series", "Publisher", "Unit", "Licence", "Retrieved", "Vintage"]
+FRED_VINTAGE = "Latest at retrieval"
+
+
+def method_row(sid: str, provenance: Provenance) -> list[str]:
+    """One sources table row: what sources.py says about the series, and when
+    provenance.json says it was downloaded. Only the GSCPI file carries a
+    release date (vintage) of its own; FRED serves its latest revision."""
+    s = SERIES[sid]
+    vintage = provenance.gscpi_vintage if sid == "GSCPI" else FRED_VINTAGE
+    return [sid, s.publisher, s.unit, s.licence, provenance.retrieved, vintage]
+
+
+def method_slide(quarter: str, provenance: Provenance) -> SlideContent:
+    """Method and sources: where every figure came from and how it was calculated."""
+    p = provenance
+    rows = [method_row(sid, p) for sid in DECK_SERIES]
+    table = TableSpec(list(METHOD_HEADER), rows,
+                      widths=[0.10, 0.19, 0.21, 0.28, 0.105, 0.115], font_size=10)
+    steps = [
+        f"Fetch: the five monthly CSV files were downloaded on {p.retrieved} and stored "
+        "with a checksum each; for the GSCPI the newest release column, "
+        f"dated {p.gscpi_vintage}, is read.",
+        f"Extract: months from {p.extract_start} onward are kept, {p.rows} rows in all, "
+        "and committed so the deck rebuilds offline.",
+        "Quarter: the average of its three monthly values, in DuckDB SQL; a quarter "
+        "with fewer than three months is refused.",
+        "Change: percent for new orders and freight; points (current minus earlier "
+        "quarter) for the two inventory ratios and the GSCPI, which crosses zero.",
+        "Words and rounding: rules with written thresholds in findings.py choose the "
+        "sentences; every number is rounded once, in fmt.py.",
+        "Check: the saved deck is reopened and every figure is compared with DuckDB, "
+        "the thresholds and, on this slide, provenance.json and sources.py.",
+    ]
+    q = quarter_label(quarter)
+    head = f"Every figure in this deck comes from five public series downloaded on {p.retrieved}"
+    files = "\n".join(
+        f"- {sid}: {p.raw_files[sid].url} ({p.raw_files[sid].bytes} bytes, "
+        f"SHA-256 {p.raw_files[sid].sha256})"
+        for sid in DECK_SERIES
+    )
+    notes = (
+        f"Finding: {head}.\n"
+        "Every cell in the table is read from two files: the series code, publisher, "
+        "unit and licence from src/supply_qbr/sources.py, the retrieval date and GSCPI "
+        "vintage from data/extract/provenance.json. The verifier rebuilds each row "
+        "from those files and compares it with the slide.\n"
+        "Vintage: FRED serves the latest revision of each series, so a FRED series is "
+        "as published on the retrieval date. The New York Fed file has one column per "
+        f"monthly release; the deck reads the newest, released {p.gscpi_vintage}.\n"
+        f"Raw downloads, as recorded on {p.retrieved}:\n{files}\n"
+        f"Extract: data/extract/monthly.csv, {p.rows} rows from {p.extract_start}, "
+        f"SHA-256 {p.extract_sha256}.\n"
+        f"Every quarter in this {q} deck is the average of three monthly values; "
+        "nothing in the deck is company data.\n" + _calc_note(DECK_SERIES)
+    )
+    return SlideContent(
+        key="method",
+        section=f"Method and sources | {q}",
+        headline=head,
+        source=(
+            "Source: data/extract/provenance.json and src/supply_qbr/sources.py in "
+            f"this project; data retrieved {p.retrieved}."
+        ),
+        notes=notes,
+        series_ids=list(DECK_SERIES),
+        bullets=steps,
+        table=table,
+        figures=[p.retrieved, p.gscpi_vintage, p.extract_start, str(p.rows)],
+        layout="reference",
+    )
+
+
 def build_content(wh: Warehouse, quarter: str, provenance: Provenance) -> DeckContent:
     provenance.require(DECK_SERIES)
     retrieved = provenance.retrieved
@@ -531,5 +614,6 @@ def build_content(wh: Warehouse, quarter: str, provenance: Provenance) -> DeckCo
         freight_slide(quarter, hist, freight, retrieved),
         pressure_slide(quarter, hist, pressure, retrieved),
         watch_slide(quarter, watch_items(hist), retrieved),
+        method_slide(quarter, provenance),
     ]
     return DeckContent(quarter, retrieved, slides, provenance)

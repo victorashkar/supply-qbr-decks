@@ -42,6 +42,9 @@ REGIONS = {
     "table": (8.35, 1.95, 4.48, 2.6),
     "body": (8.35, 4.7, 4.48, 1.9),
     "side": (8.35, 1.85, 4.48, 4.75),
+    # Reference layout (method and sources): full-width table, text band below.
+    "wide": (0.5, 1.85, 12.33, 2.6),
+    "steps": (0.5, 4.6, 12.33, 2.15),
     "source": (0.5, 6.85, 9.0, 0.45),
     "label": (9.6, 6.85, 3.23, 0.45),
 }

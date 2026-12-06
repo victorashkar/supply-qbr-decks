@@ -54,7 +54,7 @@ def _slide(deck, key):
 
 
 def test_slide_order_follows_the_design(deck):
-    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight", "pressure", "watch"]
+    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory", "freight", "pressure", "watch", "method"]
 
 
 def test_demand_headline_is_the_orders_finding(deck):

@@ -17,3 +17,16 @@ def test_at_least_one_committed_deck():
 @pytest.mark.parametrize("deck", DECKS, ids=lambda p: p.name)
 def test_committed_deck_verifies(deck, capsys):
     assert main(["verify", str(deck), "--data", str(ROOT / "data" / "extract")]) == 0
+
+
+def test_committed_provenance_describes_the_committed_extract():
+    """rows and extract_sha256 in provenance.json match monthly.csv byte for byte."""
+    import hashlib
+
+    from supply_qbr.provenance import load_provenance
+
+    extract = ROOT / "data" / "extract"
+    prov = load_provenance(extract / "provenance.json")
+    data = (extract / "monthly.csv").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == prov.extract_sha256
+    assert len(data.decode().splitlines()) - 1 == prov.rows  # minus the header line
