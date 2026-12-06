@@ -164,6 +164,67 @@ def summary_slide(
     )
 
 
+def demand_slide(
+    quarter: str, hist: dict[str, list[QuarterRow]], orders: Finding, retrieved: str
+) -> SlideContent:
+    """Manufacturers' new orders: 12 quarters as columns, in $bn a month."""
+    sid = "AMTMNO"
+    rows = hist[sid]
+    chart = ChartSpec(
+        categories=[quarter_label(r.quarter) for r in rows],
+        series=[(sid, "New orders, $bn a month (quarter average)",
+                 [r.avg_value / 1000 for r in rows])],
+        number_format='"$"#,##0"bn"',
+        highlight_index=len(rows) - 1,
+        kind="column",
+        scale=1000.0,
+    )
+    last = rows[-1]
+    prev_q, prev_y = shift_quarter(quarter, -1), shift_quarter(quarter, -4)
+    table = TableSpec(
+        ["New orders", quarter_label(prev_q), quarter_label(quarter), "QoQ", "YoY"],
+        [[
+            "Total manufacturing",
+            fmt.usd_bn(last.prev_q_value) if last.prev_q_value is not None else "n/a",
+            fmt.usd_bn(last.avg_value),
+            change_text(sid, last.qoq_pct, last.qoq_diff),
+            change_text(sid, last.yoy_pct, last.yoy_diff),
+        ]],
+    )
+    bullets = [
+        "Each column is the average monthly value of new orders received by US "
+        "factories in the quarter, seasonally adjusted.",
+    ]
+    figures = list(orders.figures)
+    if last.prev_y_value is not None:
+        year_ago = fmt.usd_bn(last.prev_y_value)
+        bullets.append(
+            f"A year earlier, in {quarter_label(prev_y)}, orders averaged {year_ago} a month."
+        )
+        figures.append(year_ago)
+    notes = (
+        f"Finding: {orders.sentence}\n"
+        f"Chart: quarter average of monthly new orders for the last {len(rows)} quarters, "
+        f"in billions of dollars (millions / 1,000); the column in the accent colour is "
+        f"{quarter_label(quarter)}.\n"
+        "Table: QoQ is (this quarter's average - last quarter's) / last quarter's; YoY "
+        "compares with the same quarter a year earlier, so leftover seasonality cancels.\n"
+        "The 1 percent threshold for 'rose' or 'fell' is in findings.py.\n" + _calc_note([sid])
+    )
+    return SlideContent(
+        key="demand",
+        section=f"Demand | {quarter_label(quarter)}",
+        headline=orders.sentence,
+        source=_source_line([sid], retrieved),
+        notes=notes,
+        series_ids=[sid],
+        bullets=bullets,
+        chart=chart,
+        table=table,
+        figures=figures + [retrieved],
+    )
+
+
 def inventory_slide(
     quarter: str, hist: dict[str, list[QuarterRow]], retrieved: str
 ) -> SlideContent:
@@ -225,8 +286,10 @@ def inventory_slide(
 def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
     hist = {sid: wh.history(sid, quarter, CHART_QUARTERS) for sid in DECK_SERIES}
     findings = all_findings(hist)
+    orders = next(f for f in findings if f.rule.startswith("orders_"))
     slides = [
         summary_slide(quarter, hist, findings, retrieved),
+        demand_slide(quarter, hist, orders, retrieved),
         inventory_slide(quarter, hist, retrieved),
     ]
     return DeckContent(quarter, retrieved, slides)

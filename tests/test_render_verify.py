@@ -37,7 +37,7 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     wh, deck, path = built
     report = verify_deck(path, wh, deck)
     assert report.ok, report.errors
-    summary, inventory = report.slides
+    summary, demand, inventory = report.slides
     # Summary: 3 headline numbers + 5 bullet numbers (orders 1.7%, ratio 1.30
     # and 1.28, freight +0.4%, GSCPI -1.50) + 1 date in the source line = 9
     # text figures, plus 5 rows x 3 numeric columns = 15 cells.
@@ -46,7 +46,11 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     # 2 rows x 4 numeric cells = 8, and 2 series x 12 quarters = 24 points.
     assert inventory.chart_points == 24
     assert inventory.checked == 4 + 8 + 24
-    assert report.summary_line() == "verify: 60 of 60 figures match"
+    # Demand: headline 1.7% + year-ago $570.0bn + date = 3 text figures,
+    # 1 row x 4 numeric cells = 4, and 1 series x 12 quarters = 12 points.
+    assert demand.chart_points == 12
+    assert demand.checked == 3 + 4 + 12
+    assert report.summary_line() == "verify: 79 of 79 figures match"
 
 
 def test_chart_is_native_with_embedded_workbook(built):
@@ -74,7 +78,7 @@ def test_edited_chart_value_is_caught(built):
     wh, deck, path = built
 
     def edit(prs):
-        chart = _shape(prs.slides[1], "Chart").chart
+        chart = _shape(prs.slides[2], "Chart").chart
         from pptx.chart.data import CategoryChartData
 
         data = CategoryChartData()
@@ -94,7 +98,7 @@ def test_number_typed_into_text_is_caught(built):
     wh, deck, path = built
 
     def edit(prs):
-        prs.slides[1].shapes.title.text_frame.text = "Ratio fell to 1.25 months of sales"
+        prs.slides[2].shapes.title.text_frame.text = "Ratio fell to 1.25 months of sales"
 
     _tamper(path, edit)
     errors = verify_deck(path, wh, deck).errors
@@ -134,7 +138,7 @@ def test_line_chart_highlights_only_the_reported_quarter(built):
     _, _, path = built
     from supply_qbr.verify import accent_points
 
-    chart = _shape(Presentation(path).slides[1], "Chart").chart
+    chart = _shape(Presentation(path).slides[2], "Chart").chart
     assert [accent_points(s) for s in chart.plots[0].series] == [[11], [11]]
 
 
@@ -145,3 +149,77 @@ def test_chart_spec_rejects_unknown_kind_and_bad_scale():
         ChartSpec(["Q1 2024"], [], "0", 0, kind="pie")
     with pytest.raises(ValueError, match="scale"):
         ChartSpec(["Q1 2024"], [], "0", 0, kind="column", scale=0)
+
+
+def test_demand_chart_is_native_clustered_column_read_back_in_billions(built):
+    _, _, path = built
+    from pptx.enum.chart import XL_CHART_TYPE
+
+    from supply_qbr.verify import accent_points
+
+    chart = _shape(Presentation(path).slides[1], "Chart").chart
+    assert chart.chart_type == XL_CHART_TYPE.COLUMN_CLUSTERED
+    [series] = chart.plots[0].series
+    # Values come from the chart XML: 500.0 .. 610.0 ($bn), axis from zero.
+    assert list(series.values) == pytest.approx([500.0 + 10.0 * i for i in range(12)])
+    assert chart.value_axis.minimum_scale == 0
+    assert accent_points(series) == [11]
+
+
+def test_edited_demand_column_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        from pptx.chart.data import CategoryChartData
+
+        chart = _shape(prs.slides[1], "Chart").chart
+        [s] = chart.plots[0].series
+        vals = list(s.values)
+        vals[3] = 531.0  # Q4 2022 is really 530,000m = $530.0bn
+        data = CategoryChartData()
+        data.categories = list(chart.plots[0].categories)
+        data.add_series(s.name, vals)
+        chart.replace_data(data)
+
+    _tamper(path, edit)
+    report = verify_deck(path, wh, deck)
+    assert report.slides[1].errors == ["slide 2 AMTMNO point 3: 531.0 != 530.0"]
+
+
+def test_demand_chart_swapped_to_line_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        from pptx.chart.data import CategoryChartData
+        from pptx.enum.chart import XL_CHART_TYPE
+
+        # Re-draw the same data as a line chart in the same position.
+        frame = _shape(prs.slides[1], "Chart")
+        old = frame.chart.plots[0]
+        data = CategoryChartData()
+        data.categories = list(old.categories)
+        data.add_series(old.series[0].name, list(old.series[0].values))
+        left, top, width, height = frame.left, frame.top, frame.width, frame.height
+        frame._element.getparent().remove(frame._element)
+        new = prs.slides[1].shapes.add_chart(XL_CHART_TYPE.LINE, left, top, width, height, data)
+        new.name = "Chart"
+
+    _tamper(path, edit)
+    errors = verify_deck(path, wh, deck).errors
+    assert any("is not a column chart" in e for e in errors)
+
+
+def test_demand_highlight_moved_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        from supply_qbr.template import ACCENT
+
+        [s] = _shape(prs.slides[1], "Chart").chart.plots[0].series
+        p = s.points[10]
+        p.format.fill.solid()
+        p.format.fill.fore_color.rgb = ACCENT
+
+    _tamper(path, edit)
+    errors = verify_deck(path, wh, deck).errors
+    assert any("accent points [10, 11], want [11]" in e for e in errors)

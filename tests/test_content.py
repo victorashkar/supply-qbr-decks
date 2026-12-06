@@ -46,8 +46,46 @@ def test_summary_headline_and_findings(deck):
     ]
 
 
+def _slide(deck, key):
+    return next(s for s in deck.slides if s.key == key)
+
+
+def test_slide_order_follows_the_design(deck):
+    assert [s.key for s in deck.slides] == ["summary", "demand", "inventory"]
+
+
+def test_demand_headline_is_the_orders_finding(deck):
+    demand = _slide(deck, "demand")
+    # (610,000 - 600,000) / 600,000 = +1.67%, over the 1 percent threshold.
+    assert demand.headline == "Manufacturers' new orders rose 1.7% on the previous quarter in Q4 2024."
+    assert demand.section == "Demand | Q4 2024"
+
+
+def test_demand_column_chart_in_billions_by_hand(deck):
+    chart = _slide(deck, "demand").chart
+    assert chart.kind == "column" and chart.scale == 1000
+    assert chart.categories[0] == "Q1 2022" and chart.categories[-1] == "Q4 2024"
+    assert chart.highlight_index == 11
+    [(sid, _, values)] = chart.series
+    assert sid == "AMTMNO"
+    # 500,000m + 10,000m * i, shown in $bn: 500.0, 510.0, ..., 610.0
+    assert values == pytest.approx([500.0 + 10.0 * i for i in range(12)])
+
+
+def test_demand_table_and_year_ago_bullet_by_hand(deck):
+    demand = _slide(deck, "demand")
+    assert demand.table.header == ["New orders", "Q3 2024", "Q4 2024", "QoQ", "YoY"]
+    # Q3 2024 = 600,000m, Q4 2024 = 610,000m; YoY 40,000 / 570,000 = +7.02%
+    assert demand.table.rows == [["Total manufacturing", "$600.0bn", "$610.0bn", "+1.7%", "+7.0%"]]
+    assert demand.bullets[-1] == "A year earlier, in Q4 2023, orders averaged $570.0bn a month."
+    assert sorted(demand.figures) == sorted(["1.7%", "$570.0bn", "2026-12-06"])
+    assert demand.series_ids == ["AMTMNO"]
+    assert "AMTMNO" in demand.source and "Census" in demand.source
+
+
 def test_inventory_chart_has_twelve_quarters_ending_at_report_quarter(deck):
-    chart = deck.slides[1].chart
+    chart = _slide(deck, "inventory").chart
+    assert chart.kind == "line" and chart.scale == 1
     assert chart.categories[0] == "Q1 2022" and chart.categories[-1] == "Q4 2024"
     assert chart.highlight_index == 11
     total = dict((sid, vals) for sid, _, vals in chart.series)["ISRATIO"]
@@ -55,7 +93,7 @@ def test_inventory_chart_has_twelve_quarters_ending_at_report_quarter(deck):
 
 
 def test_inventory_table_and_year_ago_bullet(deck):
-    inv = deck.slides[1]
+    inv = _slide(deck, "inventory")
     assert inv.table.rows == [
         ["All business", "1.30", "1.28", "-0.02", "-0.08"],
         ["Retail", "1.30", "1.30", "0.00", "0.00"],
