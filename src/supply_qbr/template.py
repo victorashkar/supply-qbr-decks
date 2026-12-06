@@ -33,6 +33,7 @@ ACCENT = RGBColor(0xC0, 0x50, 0x1E)
 GREY = RGBColor(0x6B, 0x72, 0x80)
 SERIES_COLOURS = [NAVY, RGBColor(0x5B, 0x8D, 0xB8), RGBColor(0x9A, 0xA5, 0xB1)]
 FONT = "Calibri"
+TITLE_SIZE_PT = 26
 
 # (left, top, width, height) in inches.
 REGIONS = {
@@ -64,7 +65,7 @@ def _style_title(master) -> None:
     lvl1 = master._element.find(qn("p:txStyles")).find(qn("p:titleStyle")).find(qn("a:lvl1pPr"))
     lvl1.set("algn", "l")
     rpr = lvl1.find(qn("a:defRPr"))
-    rpr.set("sz", "2600")
+    rpr.set("sz", str(TITLE_SIZE_PT * 100))
     rpr.set("b", "1")
     for child in list(rpr):
         rpr.remove(child)
