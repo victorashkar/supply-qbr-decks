@@ -6,6 +6,12 @@ at the first release.
 ## [Unreleased]
 
 ### Added
+- Risks and watch list slide: four written rules (stock building while
+  orders fall, inventory ratio up two quarters, freight down two quarters,
+  GSCPI above +1.0) list each triggered item with the readings and
+  thresholds that tripped it in a table, or "No rule triggered". The
+  verifier re-reads each reading from DuckDB and re-tests its threshold. The
+  deck now has six slides.
 - Pressure slide: a native line chart of the New York Fed GSCPI for 12
   quarters with the reported quarter in the accent colour and the +1.0 and
   -1.0 thresholds drawn as dashed constant chart series, a prior/current

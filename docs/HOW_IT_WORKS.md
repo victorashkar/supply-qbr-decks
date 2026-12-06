@@ -125,8 +125,28 @@ data", which sits on the master itself so it is on every slide.
    2026 deck the index averaged 1.18, down from 1.60 in Q2 2026, and 2 of
    the 12 quarters were above +1.0.
 
-Planned slides (risks and watch list, method and sources) are listed in
-`docs/ROADMAP.md`.
+6. **Risks and watch list.** "What should we watch next quarter?" Four
+   rules, written down in `findings.py`, are checked every quarter:
+
+   | Rule | Triggers when | Why watch it |
+   |---|---|---|
+   | Stock building as orders fall | The inventories-to-sales ratio rose by 0.01 or more in each of the last two quarters **and** new orders fell 1% or more this quarter | Stock is piling up while demand weakens: a sign of discounting or production cuts ahead |
+   | Inventory ratio up two quarters | The ratio rose by 0.01 or more in each of the last two quarters | Two rises in a row is a trend, not noise |
+   | Freight down two quarters | The freight index fell 1% or more in each of the last two quarters | Fewer goods moving for half a year |
+   | Supply chain pressure high | The GSCPI quarter average is above +1.0 | Delivery delays and shipping costs are unusually high |
+
+   The table on the slide has one row per number that tripped a rule: which
+   reading, which quarter, its value and the threshold it crossed, so anyone
+   can check "why is this on the list?". The first rule always comes with
+   the second (it is the second plus falling orders), so both are listed.
+   If no rule triggers, the slide says "No rule triggered" and shows no
+   table. Exactly on a threshold counts for the 'or more'/'or lower' rules
+   (a -1.0% fall counts) but not for the GSCPI rule (exactly +1.0 is not
+   above +1.0). In the Q3 2026 deck 1 of 4 rules triggered: supply chain
+   pressure (1.18). Freight fell 1.0% in Q3 2026 but only 0.9% in Q2 2026,
+   so "freight down two quarters" did not trigger.
+
+The method and sources slide is still planned; see `docs/ROADMAP.md`.
 
 Each slide's speaker notes repeat the finding, name each series by its code
 and source, and say how it was calculated, so a presenter can answer "where
@@ -147,6 +167,9 @@ PowerPoint would, and checks:
   quarter is drawn in the accent colour;
 - every point of the pressure chart's two threshold lines equals the +1.0
   and -1.0 thresholds written in `findings.py`;
+- every reading in the watch list is looked up again in the database by
+  indicator, quarter and measure, must equal the number in the table, and
+  must still cross its threshold;
 - every slide uses the master's layout, has no pasted pictures, and has
   speaker notes naming its series.
 
@@ -154,4 +177,5 @@ If someone edits a number by hand in PowerPoint, the verify step reports
 exactly which slide and cell no longer match. The tests do this on purpose
 (edit a table cell, change a chart point or a demand column, redraw the
 column chart as a line, colour a second column, move or delete a threshold
-line, type a number into a headline, paste a picture) and check that each edit is caught.
+line, change a watch-list value or threshold, type a number into a headline,
+paste a picture) and check that each edit is caught.

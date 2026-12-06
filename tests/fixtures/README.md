@@ -16,3 +16,18 @@ quarter's three months, so every quarter average equals that value:
 | RETAILIRSA | 1.30 |
 | TSIFRGHT | 130 + 0.5 * i |
 | GSCPI | 0.5, except 1.5 in 2022 Q2 (i = 1) and -1.5 in 2024 Q4 (i = 11) |
+
+`synthetic_watch.csv` is also **synthetic**, with the same layout (2022 Q1 to
+2024 Q4, one value per quarter repeated in its three months). It is built so
+that all four watch-list rules trigger at 2024 Q4:
+
+| Series | Value in quarter i |
+|---|---|
+| AMTMNO | 500,000 + 10,000 * i up to i = 10 (600,000), then 588,000 at i = 11 (-2.0%) |
+| ISRATIO | 1.30, then 1.32 at i = 10 and 1.35 at i = 11 (+0.02, +0.03) |
+| RETAILIRSA | 1.30 |
+| TSIFRGHT | 200, then 196 at i = 10 (-2.0%) and 191.1 at i = 11 (-2.5%) |
+| GSCPI | 0.5, except 1.25 at i = 11 |
+
+At 2024 Q4 `synthetic_full.csv` triggers none of the four rules (ratio
+falling, orders and freight rising, GSCPI -1.5), so it is the empty-list case.
