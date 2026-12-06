@@ -1,0 +1,21 @@
+{
+  "quarter": "2026Q3",
+  "data_retrieved": "2026-12-06",
+  "runs": 10,
+  "median_seconds": {
+    "load_s": 0.0208,
+    "content_s": 0.0958,
+    "render_s": 0.0171,
+    "verify_s": 0.0617,
+    "total_s": 0.1938
+  },
+  "figures_checked": 58,
+  "figures_matched": 58,
+  "chart_points_checked": 24,
+  "slides": 2,
+  "slides_on_master_layout": 2,
+  "picture_shapes": 0,
+  "deck_bytes": 28734,
+  "python": "3.12.14",
+  "machine": "arm64"
+}

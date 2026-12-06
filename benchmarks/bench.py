@@ -1,0 +1,101 @@
+"""Measure deck build time and verification coverage on the committed extract.
+
+Usage: python benchmarks/bench.py [--runs 5] [--quarter latest] [--json out.json]
+
+For each run it times the four stages separately (load CSV into DuckDB,
+compute slide content, write the .pptx, reopen and verify it) and reports
+the median. It also reports what the verifier covered on the last run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import statistics
+import tempfile
+import time
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+from supply_qbr.content import DECK_SERIES, build_content
+from supply_qbr.render import render_deck
+from supply_qbr.template import CONTENT_LAYOUT
+from supply_qbr.verify import verify_deck
+from supply_qbr.warehouse import Warehouse
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def run_once(data: Path, quarter: str, retrieved: str, out: Path) -> tuple[dict, object, str]:
+    t = {}
+    t0 = time.perf_counter()
+    wh = Warehouse(data / "monthly.csv")
+    t["load_s"] = time.perf_counter() - t0
+    q = wh.latest_complete_quarter(DECK_SERIES) if quarter == "latest" else quarter
+    t0 = time.perf_counter()
+    deck = build_content(wh, q, retrieved)
+    t["content_s"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    path = render_deck(deck, out / f"bench-{q}.pptx")
+    t["render_s"] = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    report = verify_deck(path, wh, deck)
+    t["verify_s"] = time.perf_counter() - t0
+    t["total_s"] = sum(t.values())
+    return t, report, str(path)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--runs", type=int, default=5)
+    ap.add_argument("--quarter", default="latest")
+    ap.add_argument("--data", type=Path, default=ROOT / "data" / "extract")
+    ap.add_argument("--json", type=Path)
+    args = ap.parse_args()
+    retrieved = json.loads((args.data / "provenance.json").read_text())["retrieved"]
+
+    timings = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for _ in range(args.runs):
+            t, report, path = run_once(args.data, args.quarter, retrieved, Path(tmp))
+            timings.append(t)
+        prs = Presentation(path)
+        slides = list(prs.slides)
+        on_master = sum(s.slide_layout.name == CONTENT_LAYOUT for s in slides)
+        pictures = sum(
+            sh.shape_type == MSO_SHAPE_TYPE.PICTURE for s in slides for sh in s.shapes
+        )
+        size = Path(path).stat().st_size
+
+    median = {k: statistics.median(t[k] for t in timings) for k in timings[0]}
+    result = {
+        "quarter": Path(path).stem.removeprefix("bench-"),
+        "data_retrieved": retrieved,
+        "runs": args.runs,
+        "median_seconds": {k: round(v, 4) for k, v in median.items()},
+        "figures_checked": report.checked,
+        "figures_matched": report.matched,
+        "chart_points_checked": sum(s.chart_points for s in report.slides),
+        "slides": len(slides),
+        "slides_on_master_layout": on_master,
+        "picture_shapes": pictures,
+        "deck_bytes": size,
+        "python": platform.python_version(),
+        "machine": platform.machine(),
+    }
+    print(f"quarter {result['quarter']} (data retrieved {retrieved}), {args.runs} runs")
+    for k, v in result["median_seconds"].items():
+        print(f"  median {k:<10} {v * 1000:8.1f} ms")
+    print(f"  {report.summary_line()}")
+    print(f"  chart points checked: {result['chart_points_checked']}")
+    print(f"  slides on master layout: {on_master} of {len(slides)}; picture shapes: {pictures}")
+    print(f"  deck size: {size} bytes")
+    if args.json:
+        args.json.write_text(json.dumps(result, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
