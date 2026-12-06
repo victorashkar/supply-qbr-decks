@@ -182,3 +182,169 @@ def headline(quarter: str, findings: list[Finding], rules: tuple[str, ...]) -> F
     text = quarter_label(quarter) + ": " + ", ".join(f.short for f in chosen)
     figures = [x for f in chosen for x in f.figures if x in f.short]
     return Finding("headline", text, figures, text)
+
+
+# --- Watch list -------------------------------------------------------------
+#
+# Each watch rule looks at the reported quarter (and, for the "two quarters"
+# rules, the quarter before it) and either returns a WatchItem with the exact
+# readings that tripped it, or None. A reading that is missing (no previous
+# quarter) never triggers a rule.
+
+# How a single reading is tested against its threshold.
+TESTS = ("ratio_up", "pct_down", "above_high")
+
+MEASURE_LABELS = {
+    ("ISRATIO", "qoq_diff"): "Inventories/sales QoQ",
+    ("AMTMNO", "qoq_pct"): "New orders QoQ",
+    ("TSIFRGHT", "qoq_pct"): "Freight index QoQ",
+    ("GSCPI", "avg_value"): "GSCPI average",
+}
+
+
+def passes(test: str, value: float | None) -> bool:
+    """True when one reading meets its written threshold."""
+    if value is None:
+        return False
+    if test == "ratio_up":
+        return value >= THRESHOLDS["ratio_move"]
+    if test == "pct_down":
+        return value <= -THRESHOLDS["level_move_pct"]
+    if test == "above_high":
+        return value > THRESHOLDS["gscpi_high"]
+    raise ValueError(f"unknown test {test!r}")
+
+
+def trigger_text(test: str) -> str:
+    """The threshold as printed in the watch table: '+0.01 or more'."""
+    if test == "ratio_up":
+        return f"{fmt.signed(THRESHOLDS['ratio_move'], 2)} or more"
+    if test == "pct_down":
+        return f"{fmt.pct(-THRESHOLDS['level_move_pct'])} or lower"
+    if test == "above_high":
+        return f"above {fmt.signed(THRESHOLDS['gscpi_high'], 1)}"
+    raise ValueError(f"unknown test {test!r}")
+
+
+def reading_text(measure: str, value: float) -> str:
+    """Format a reading the same way the rest of the deck does."""
+    if measure == "qoq_diff":
+        return fmt.signed(value, 2)
+    if measure == "qoq_pct":
+        return fmt.pct(value)
+    if measure == "avg_value":
+        return fmt.sd(value)
+    raise ValueError(f"unknown measure {measure!r}")
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """One reading that met its threshold: which series, quarter and field."""
+
+    series_id: str
+    quarter: str
+    measure: str  # QuarterRow field: "qoq_diff", "qoq_pct" or "avg_value"
+    value: float
+    test: str
+
+    @property
+    def label(self) -> str:
+        return MEASURE_LABELS[(self.series_id, self.measure)]
+
+    @property
+    def text(self) -> str:
+        return reading_text(self.measure, self.value)
+
+
+@dataclass(frozen=True)
+class WatchItem:
+    rule: str
+    title: str
+    evidence: tuple[Evidence, ...]
+
+
+def _evidence(rows: list[QuarterRow], measure: str, test: str) -> tuple[Evidence, ...] | None:
+    """Evidence for every row, or None if any row misses the threshold."""
+    out = []
+    for r in rows:
+        value = getattr(r, measure)
+        if not passes(test, value):
+            return None
+        out.append(Evidence(r.series_id, r.quarter, measure, value, test))
+    return tuple(out)
+
+
+def watch_ratio_up(ratio: list[QuarterRow]) -> WatchItem | None:
+    """Inventories-to-sales ratio up by at least 0.01 in each of the last two quarters."""
+    if len(ratio) < 2:
+        return None
+    ev = _evidence(ratio[-2:], "qoq_diff", "ratio_up")
+    if ev is None:
+        return None
+    return WatchItem("watch_ratio_up_two_quarters", "Inventory ratio up two quarters", ev)
+
+
+def watch_stock_building(ratio: list[QuarterRow], orders: QuarterRow) -> WatchItem | None:
+    """The ratio rule above, plus new orders down at least 1 percent in the quarter."""
+    up = watch_ratio_up(ratio)
+    falling = _evidence([orders], "qoq_pct", "pct_down")
+    if up is None or falling is None:
+        return None
+    return WatchItem(
+        "watch_stock_building_orders_falling", "Stock building as orders fall", up.evidence + falling
+    )
+
+
+def watch_freight_down(freight: list[QuarterRow]) -> WatchItem | None:
+    """Freight index down at least 1 percent in each of the last two quarters."""
+    if len(freight) < 2:
+        return None
+    ev = _evidence(freight[-2:], "qoq_pct", "pct_down")
+    if ev is None:
+        return None
+    return WatchItem("watch_freight_down_two_quarters", "Freight down two quarters", ev)
+
+
+def watch_pressure_high(gscpi: QuarterRow) -> WatchItem | None:
+    """GSCPI quarter average above +1.0 (exactly +1.0 does not trigger)."""
+    ev = _evidence([gscpi], "avg_value", "above_high")
+    if ev is None:
+        return None
+    return WatchItem("watch_gscpi_high", "Supply chain pressure high", ev)
+
+
+# (rule id, title, plain description of the rule) in the order they are shown.
+WATCH_RULES = [
+    (
+        "watch_stock_building_orders_falling",
+        "Stock building as orders fall",
+        f"inventories/sales QoQ {trigger_text('ratio_up')} in each of the last two "
+        f"quarters and new orders QoQ {trigger_text('pct_down')}",
+    ),
+    (
+        "watch_ratio_up_two_quarters",
+        "Inventory ratio up two quarters",
+        f"inventories/sales QoQ {trigger_text('ratio_up')} in each of the last two quarters",
+    ),
+    (
+        "watch_freight_down_two_quarters",
+        "Freight down two quarters",
+        f"freight index QoQ {trigger_text('pct_down')} in each of the last two quarters",
+    ),
+    (
+        "watch_gscpi_high",
+        "Supply chain pressure high",
+        f"GSCPI quarter average {trigger_text('above_high')}",
+    ),
+]
+
+
+def watch_items(hist: dict[str, list[QuarterRow]]) -> list[WatchItem]:
+    """All triggered watch items for the last quarter, in WATCH_RULES order."""
+    items = [
+        watch_stock_building(hist["ISRATIO"], hist["AMTMNO"][-1]),
+        watch_ratio_up(hist["ISRATIO"]),
+        watch_freight_down(hist["TSIFRGHT"]),
+        watch_pressure_high(hist["GSCPI"][-1]),
+    ]
+    return [i for i in items if i is not None]
