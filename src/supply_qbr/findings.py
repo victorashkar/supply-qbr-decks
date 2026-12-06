@@ -31,6 +31,8 @@ class Finding:
     rule: str
     sentence: str
     figures: list[str] = field(default_factory=list)
+    # A few words for the summary headline, using a subset of `figures`.
+    short: str = ""
 
 
 def _direction(change: float | None, threshold: float) -> str:
@@ -46,15 +48,24 @@ def _direction(change: float | None, threshold: float) -> str:
 def ratio_trend(rows: list[QuarterRow]) -> Finding:
     """Inventories-to-sales ratio: rising or falling for consecutive quarters."""
     last = rows[-1]
-    dirs = [_direction(r.qoq_diff, THRESHOLDS["ratio_move"]) for r in rows[-2:]]
-    now, before = fmt.ratio(last.avg_value), fmt.ratio(last.prev_q_value)
     q = quarter_label(last.quarter)
+    now = fmt.ratio(last.avg_value)
+    if last.prev_q_value is None:
+        return Finding(
+            "ratio_unknown",
+            f"The inventories-to-sales ratio was {now} months of sales in {q}.",
+            [now],
+            f"inventory ratio at {now}",
+        )
+    before = fmt.ratio(last.prev_q_value)
+    dirs = [_direction(r.qoq_diff, THRESHOLDS["ratio_move"]) for r in rows[-2:]]
     if dirs == ["down", "down"]:
         return Finding(
             "ratio_falling_two_quarters",
             f"The inventories-to-sales ratio fell for a second quarter in a row, "
             f"from {before} to {now} months of sales in {q}.",
             [before, now],
+            f"inventory ratio down again to {now}",
         )
     if dirs == ["up", "up"]:
         return Finding(
@@ -62,18 +73,21 @@ def ratio_trend(rows: list[QuarterRow]) -> Finding:
             f"The inventories-to-sales ratio rose for a second quarter in a row, "
             f"from {before} to {now} months of sales in {q}.",
             [before, now],
+            f"inventory ratio up again to {now}",
         )
-    word = {"up": "rose", "down": "fell", "flat": "held at about", "unknown": "was"}[dirs[-1]]
-    if word == "held at about":
+    if dirs[-1] == "flat":
         return Finding(
             "ratio_flat",
             f"The inventories-to-sales ratio held at about {now} months of sales in {q}.",
             [now],
+            f"inventory ratio flat at {now}",
         )
+    word = "rose" if dirs[-1] == "up" else "fell"
     return Finding(
         f"ratio_{dirs[-1]}",
         f"The inventories-to-sales ratio {word} from {before} to {now} months of sales in {q}.",
         [before, now],
+        f"inventory ratio {dirs[-1]} to {now}",
     )
 
 
@@ -90,49 +104,71 @@ def inventory_building(ratio_rows: list[QuarterRow], orders: QuarterRow) -> Find
         f"Watch: stock is building relative to sales for a second quarter while "
         f"new orders fell {p} on the quarter.",
         [p],
+        "stock building as orders fall",
     )
 
 
-def level_change(row: QuarterRow, noun: str, rule: str) -> Finding:
+def level_change(row: QuarterRow, noun: str, rule: str, short_noun: str = "") -> Finding:
     d = _direction(row.qoq_pct, THRESHOLDS["level_move_pct"])
     q = quarter_label(row.quarter)
+    short_noun = short_noun or noun.lower()
     if d == "unknown":
-        return Finding(f"{rule}_unknown", f"{noun} has no previous quarter to compare in {q}.")
+        return Finding(
+            f"{rule}_unknown",
+            f"{noun} has no previous quarter to compare in {q}.",
+            [],
+            f"{short_noun} not comparable",
+        )
     if d == "flat":
         p = fmt.pct(row.qoq_pct)
         text = f"{noun} was roughly flat ({p}) on the previous quarter in {q}."
+        short = f"{short_noun} flat"
     else:
         p = fmt.pct_abs(row.qoq_pct)
         verb = "rose" if d == "up" else "fell"
         text = f"{noun} {verb} {p} on the previous quarter in {q}."
-    return Finding(f"{rule}_{d}", text, [p])
+        short = f"{short_noun} {d} {p}"
+    return Finding(f"{rule}_{d}", text, [p], short)
 
 
 def pressure_level(row: QuarterRow) -> Finding:
     level = fmt.sd(row.avg_value)
     q = quarter_label(row.quarter)
     if row.avg_value > THRESHOLDS["gscpi_high"]:
-        state, rule = "well above its long-run average", "gscpi_high"
+        state, rule, word = "well above its long-run average", "gscpi_high", "high"
     elif row.avg_value < THRESHOLDS["gscpi_low"]:
-        state, rule = "well below its long-run average", "gscpi_low"
+        state, rule, word = "well below its long-run average", "gscpi_low", "low"
     else:
-        state, rule = "within one standard deviation of its long-run average", "gscpi_normal"
+        state, rule, word = (
+            "within one standard deviation of its long-run average",
+            "gscpi_normal",
+            "near normal",
+        )
     return Finding(
         rule,
         f"Global supply chain pressure averaged {level} standard deviations in {q}, {state}.",
         [level],
+        f"supply chain pressure {word} at {level}",
     )
 
 
 def all_findings(hist: dict[str, list[QuarterRow]]) -> list[Finding]:
     """Findings for the last quarter in each history, in slide order."""
     out = [
-        level_change(hist["AMTMNO"][-1], "Manufacturers' new orders", "orders"),
+        level_change(hist["AMTMNO"][-1], "Manufacturers' new orders", "orders", "new orders"),
         ratio_trend(hist["ISRATIO"]),
-        level_change(hist["TSIFRGHT"][-1], "The freight transportation index", "freight"),
+        level_change(hist["TSIFRGHT"][-1], "The freight transportation index", "freight", "freight"),
         pressure_level(hist["GSCPI"][-1]),
     ]
     warn = inventory_building(hist["ISRATIO"], hist["AMTMNO"][-1])
     if warn:
         out.append(warn)
     return out
+
+
+def headline(quarter: str, findings: list[Finding], rules: tuple[str, ...]) -> Finding:
+    """Join the short clauses of the chosen findings into one takeaway line."""
+    chosen = [f for f in findings if f.rule.split("_")[0] in rules]
+    text = quarter_label(quarter) + ": " + ", ".join(f.short for f in chosen)
+    figures = [x for f in chosen for x in f.figures if x in f.short]
+    return Finding("headline", text, figures, text)

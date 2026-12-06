@@ -1,6 +1,7 @@
 """Each rule is triggered with hand-built synthetic quarter rows."""
 
 from supply_qbr.findings import (
+    headline,
     inventory_building,
     level_change,
     pressure_level,
@@ -57,3 +58,20 @@ def test_pressure_bands():
     assert pressure_level(q("2026Q3", 0.2)).rule == "gscpi_normal"
     low = pressure_level(q("2026Q3", -1.5))
     assert low.rule == "gscpi_low" and low.figures == ["-1.50"]
+
+
+def test_ratio_without_previous_quarter_does_not_crash():
+    f = ratio_trend([q("2026Q3", 1.35)])
+    assert f.rule == "ratio_unknown" and f.figures == ["1.35"]
+
+
+def test_headline_joins_short_clauses_and_keeps_their_figures():
+    orders = level_change(q("2026Q3", 1, 1, pct=1.21), "Orders", "orders", "new orders")
+    ratio = ratio_trend([q("2026Q2", 1.350, 1.387), q("2026Q3", 1.347, 1.350)])
+    gscpi = pressure_level(q("2026Q3", 1.178))
+    h = headline("2026Q3", [orders, ratio, gscpi], ("orders", "ratio", "gscpi"))
+    assert h.sentence == (
+        "Q3 2026: new orders up 1.2%, inventory ratio flat at 1.35, "
+        "supply chain pressure high at 1.18"
+    )
+    assert h.figures == ["1.2%", "1.35", "1.18"]
