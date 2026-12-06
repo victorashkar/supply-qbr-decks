@@ -145,3 +145,11 @@ def test_months_before_the_extract_start_are_ignored(tmp_path):
     new = {("GSCPI", "2017-12-01"): 0.40, ("GSCPI", "2018-01-01"): 0.25}
     report = compare(old, new, ["GSCPI"], "2018-01-01")
     assert not report.changed
+
+
+def test_check_downloads_into_build_not_the_committed_raw_folder(tmp_path, monkeypatch, capsys):
+    extract = committed_extract(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    load_script().main(["--check", "--out", str(extract)], opener=opener_for(NEW), today=date(2018, 7, 10))
+    assert "raw: build/check-raw/2018-07-10" in capsys.readouterr().out
+    assert not (tmp_path / "data").exists()
