@@ -36,10 +36,10 @@ def _table(path):
 
 def test_all_four_rules_trigger_with_hand_checked_readings(watch_wh):
     slide = _watch(build_content(watch_wh, "2024Q4", PROV))
-    assert slide.headline == (
-        "Watch next after Q4 2024: stock building as orders fall; inventory ratio up "
-        "two quarters; freight down two quarters; supply chain pressure high"
-    )
+    # The four rule names joined (143 characters) need three lines at 26 pt
+    # in the 12.33 x 1.0 in headline box, which holds two; the table names
+    # them, so the headline gives the count.
+    assert slide.headline == "Watch next after Q4 2024: 4 of 4 watch rules triggered"
     assert slide.table.header == ["Watch item", "Reading", "Quarter", "Value", "Trigger"]
     assert slide.table.rows == [
         # Ratio 1.30 -> 1.32 -> 1.35: +0.02 then +0.03 points.
@@ -77,9 +77,10 @@ def test_triggered_watch_slide_verifies_and_counts_figures(built):
     report = verify_deck(path, wh, deck)
     assert report.ok, report.errors
     watch = report.slides[5]
-    # Text: "4", "4" and the five rule thresholds + date = 8. Table: 8 rows x
-    # (Value, Trigger) = 16; the Reading and Quarter cells are labels.
-    assert watch.checked == 8 + 16
+    # Text: headline "4", "4"; bullet "4", "4"; the five rule thresholds; date
+    # = 10. Table: 8 rows x (Value, Trigger) = 16; Reading and Quarter cells
+    # are labels.
+    assert watch.checked == 10 + 16
 
 
 def test_edited_watch_value_is_caught_twice(built):

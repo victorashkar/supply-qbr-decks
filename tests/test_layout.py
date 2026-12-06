@@ -6,6 +6,7 @@ left and right (7.2 pt each) and 0.05 in top and bottom (3.6 pt each).
 
 from pptx.util import Inches, Pt
 
+from supply_qbr.content import title_fits
 from supply_qbr.layout import (
     Box,
     Paragraph,
@@ -65,6 +66,13 @@ def test_fit_problem_reports_need_and_budget():
     words = " ".join(["word"] * 30)  # 149 characters, 13 words per line
     msg = fit_problem("title", box, [Paragraph(words, 26)])
     assert msg == "title text overflows its box: needs 1.40 in of 1.00 in (149 characters, budget 134 at 26 pt)"
+
+
+def test_title_fits_matches_the_budget():
+    # 67 + 1 space + 66 = 134 characters on exactly two lines fits; one more
+    # character in the second word pushes it to a third line.
+    assert title_fits("a" * 67 + " " + "b" * 67)
+    assert not title_fits("a" * 67 + " " + "b" * 68)
 
 
 def test_table_rows_grow_to_fit_wrapped_cells():

@@ -24,8 +24,10 @@ from .findings import (
     trigger_text,
     watch_items,
 )
+from .layout import Box, Paragraph, text_height
 from .provenance import Provenance
 from .sources import SERIES
+from .template import TITLE_SIZE_PT, region
 from .warehouse import QuarterRow, Warehouse, quarter_label, shift_quarter
 
 DECK_SERIES = ["AMTMNO", "ISRATIO", "RETAILIRSA", "TSIFRGHT", "GSCPI"]
@@ -462,6 +464,12 @@ WATCH_HEADER = ["Watch item", "Reading", "Quarter", "Value", "Trigger"]
 NO_RULE = "No rule triggered"
 
 
+def title_fits(text: str) -> bool:
+    """True when `text` fits the headline region at the title font size (see layout.py)."""
+    box = Box("title", *region("title"))
+    return text_height([Paragraph(text, TITLE_SIZE_PT)], box.width) <= box.height
+
+
 def watch_slide(
     quarter: str, items: list[WatchItem], retrieved: str
 ) -> SlideContent:
@@ -476,6 +484,11 @@ def watch_slide(
     ]
     if items:
         head = f"Watch next after {q}: " + "; ".join(i.title.lower() for i in items)
+        if not title_fits(head):
+            # All four rule names (143 characters) run to three lines at 26 pt
+            # in a two-line box; any three fit. The table names each rule,
+            # so the headline gives the count instead.
+            head = f"Watch next after {q}: {n_hit} of {n_rules} watch rules triggered"
         table = TableSpec(list(WATCH_HEADER), rows, widths=[0.28, 0.24, 0.14, 0.12, 0.22])
     else:
         head = f"{NO_RULE} in {q}: nothing on the watch list this quarter"
