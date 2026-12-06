@@ -1,0 +1,109 @@
+# How it works
+
+This page explains the project for someone who knows business but not
+programming. Every claim here is something the code does and the tests check.
+
+## The question the deck answers
+
+"Last quarter, did demand grow, are companies holding more or less stock
+than they need, is freight moving, and how stressed are global supply
+chains?" These are the four things a supply chain or operations leader asks
+at a quarterly business review.
+
+## The five indicators
+
+| Indicator | Plain meaning | Unit | Why it matters |
+|---|---|---|---|
+| Manufacturers' new orders (AMTMNO) | Dollar value of new orders US factories received in a month | Millions of dollars, seasonally adjusted | Demand signal: orders today become production and shipments later |
+| Total business inventories to sales ratio (ISRATIO) | How many months of sales businesses hold as stock | Months of sales | Lean or heavy stock. 1.35 means stock equals 1.35 months of sales |
+| Retail inventories to sales ratio (RETAILIRSA) | The same ratio for retailers only | Months of sales | Retail is closest to the consumer, so it shows over- or under-stocking first |
+| Freight Transportation Services Index (TSIFRGHT) | Volume of freight moved by truck, rail, pipeline, water and air | Index, year 2000 = 100 | Physical activity: are goods actually moving |
+| Global Supply Chain Pressure Index (GSCPI) | New York Fed index combining shipping costs and delivery delays worldwide | Standard deviations from its long-run average | 0 is a normal level; above 1 is unusually high pressure |
+
+"Seasonally adjusted" means the publisher has removed the normal calendar
+pattern (for example, the pre-holiday rise), so one month can be compared
+with the previous month.
+
+## The calculations
+
+All calculations are in one SQL file, `src/supply_qbr/sql/quarterly.sql`.
+
+1. **Quarter average.** Each indicator is published monthly. A quarter's
+   value is the simple average of its three months. Example: if the ratio is
+   1.30, 1.32 and 1.34 in January to March, Q1 is (1.30 + 1.32 + 1.34) / 3 =
+   1.32.
+2. **Only complete quarters.** If a quarter has only one or two months
+   released so far, it is refused. Reporting a half quarter as if it were a
+   full one would mislead.
+3. **Quarter-over-quarter (QoQ) change.** This quarter minus the previous
+   quarter. Example: Q2 = 1.38 and Q1 = 1.32 gives +0.06.
+4. **Year-over-year (YoY) change.** This quarter minus the same quarter a
+   year earlier. This removes any leftover seasonal effect.
+5. **Percent or points?** For dollar amounts and the freight index the deck
+   shows percent change ((new - old) / old). For the two ratios and the GSCPI
+   it shows the change in points (new - old). The GSCPI can be negative or
+   cross zero, and a percent change of a number near zero is meaningless
+   (going from -0.03 to 1.18 would be a "-3,600%" change).
+
+These steps are checked by hand-worked examples in `tests/test_warehouse.py`
+and `tests/test_content.py`, using small synthetic numbers that are
+labelled as synthetic.
+
+## How the sentences are written
+
+`src/supply_qbr/findings.py` holds a few rules with thresholds written down
+in one place:
+
+- New orders and freight "rose" or "fell" only if they moved at least
+  **1 percent** on the previous quarter. Smaller moves are "roughly flat".
+- The inventories-to-sales ratio "rose" or "fell" only if it moved at least
+  **0.01** months of sales; otherwise it "held at about" its level. Two
+  moves in the same direction in a row are called out ("fell for a second
+  quarter in a row").
+- GSCPI above **+1.0** is "well above its long-run average", below **-1.0**
+  "well below", otherwise "within one standard deviation".
+- A warning ("stock is building as orders fall") is added when the ratio
+  rose for two quarters while new orders fell by 1 percent or more.
+
+The summary slide's headline joins short versions of the orders, inventory
+and pressure findings, for example: "Q3 2026: new orders up 1.2%, inventory
+ratio flat at 1.35, supply chain pressure high at 1.18".
+
+## The slides
+
+Every slide uses the same slide master (16:9, one layout called
+"QBR Content"): a small section label, a takeaway headline, the chart and/or
+table, a source line at the bottom, and the label "Public data, not company
+data", which sits on the master itself so it is on every slide.
+
+1. **Executive summary.** Headline, a table of all five indicators (quarter
+   value, change on the previous quarter, change on a year earlier) and the
+   findings as bullets.
+2. **Inventory.** The two inventories-to-sales ratios for the last 12
+   quarters as a native line chart, with the reported quarter marked in the
+   accent colour; a table of the previous and current quarter with QoQ and
+   YoY change; and a reminder of what the ratio means.
+
+Planned slides (demand, freight, pressure, risks and watch list, method and
+sources) are listed in `docs/ROADMAP.md`.
+
+Each slide's speaker notes repeat the finding, name each series by its code
+and source, and say how it was calculated, so a presenter can answer "where
+does this number come from?".
+
+## Why the numbers can be trusted
+
+After the deck is saved, `supply-qbr verify` opens the file again, as
+PowerPoint would, and checks:
+
+- every number in the headline, bullets and source line is one the slide is
+  supposed to show, and every expected number is there;
+- every table cell equals the value computed from the data;
+- every point in every chart equals the quarter average from the database;
+- every slide uses the master's layout, has no pasted pictures, and has
+  speaker notes naming its series.
+
+If someone edits a number by hand in PowerPoint, the verify step reports
+exactly which slide and cell no longer match. The tests do this on purpose
+(edit a table cell, change a chart point, type a number into a headline,
+paste a picture) and check that each edit is caught.
