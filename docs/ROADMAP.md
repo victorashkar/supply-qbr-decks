@@ -13,7 +13,7 @@ per item, in this order.
 3. Supply chain pressure slide: GSCPI with the +1.0 and -1.0 thresholds as
    native chart series (done).
 4. Risks and watch list slide driven by written rules (done).
-5. Method and sources slide built from `data/extract/provenance.json`.
+5. Method and sources slide built from `data/extract/provenance.json` (done).
 
 ## Data and pipeline
 

@@ -9,10 +9,10 @@ series republished by FRED, and the New York Fed's Global Supply Chain
 Pressure Index). The decks describe the US economy, not any company. They are
 not any employer's work, data or results.
 
-Status: foundation. The pipeline runs end to end for six slides (executive
-summary, demand, inventory, freight, supply chain pressure, and risks and
-watch list). The last of the planned seven (method and sources) is listed in
-[docs/ROADMAP.md](docs/ROADMAP.md).
+Status: foundation. The pipeline runs end to end for all seven planned
+slides (executive summary, demand, inventory, freight, supply chain
+pressure, risks and watch list, and method and sources). Remaining work is
+listed in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ![Terminal output of building and verifying the Q3 2026 deck](docs/verify-output.svg)
 
@@ -54,7 +54,9 @@ does not match the data.
    the chart XML and compared with the DuckDB quarter averages directly, and
    the GSCPI threshold lines are compared with the thresholds in
    `findings.py`. Each watch-list reading is read again from DuckDB by
-   series, quarter and field and re-tested against its threshold.
+   series, quarter and field and re-tested against its threshold. Each row
+   of the method and sources table is rebuilt from `sources.py` and
+   `data/extract/provenance.json` and compared cell by cell.
 
 ## Architecture
 
@@ -77,6 +79,7 @@ flowchart LR
 | `sources.py` | The five series: URL, publisher, unit, licence |
 | `parse.py` | FRED and GSCPI CSV files to (series, month, value) rows |
 | `fetch.py` | Download with checksums; write the trimmed extract and provenance |
+| `provenance.py` | Read and validate `provenance.json` (dates, row count, checksums) |
 | `warehouse.py`, `sql/quarterly.sql` | DuckDB quarterly rollup; refuses incomplete quarters |
 | `fmt.py` | The only place numbers are rounded and formatted for slides |
 | `findings.py` | Rules and thresholds that produce the sentences and the watch list |
@@ -97,16 +100,16 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 
 | Measure | Value |
 |---|---|
-| Figures checked by the verifier | 155 of 155 match |
+| Figures checked by the verifier | 167 of 167 match |
 | Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
-| Slides on the single master's layout | 6 of 6 |
+| Slides on the single master's layout | 7 of 7 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: load extract into DuckDB | 20.0 ms |
-| Median time: compute slide content | 93.5 ms |
-| Median time: write the .pptx | 34.2 ms |
-| Median time: reopen and verify | 178.8 ms |
-| Median total per deck | 331.8 ms |
-| Deck size | 62,757 bytes |
+| Median time: load extract into DuckDB | 19.7 ms |
+| Median time: compute slide content | 91.4 ms |
+| Median time: write the .pptx | 38.2 ms |
+| Median time: reopen and verify | 174.2 ms |
+| Median total per deck | 325.5 ms |
+| Deck size | 67,354 bytes |
 
 What the Q3 2026 deck says (from `artifacts/supply-qbr-2026Q3.pptx`):
 manufacturers' new orders averaged $668.8bn a month, up 1.2% on Q2 2026 and
@@ -120,6 +123,9 @@ average"; 2 of the last 12 quarters were above +1.0 and none below -1.0.
 The watch list has 1 of 4 rules triggered: supply chain pressure high (GSCPI
 1.18, above +1.0). Freight does not trigger "down two quarters" because it
 fell 0.9% in Q2 2026 (under the 1 percent threshold) before falling 1.0% in Q3.
+The method and sources slide lists the five series with their publishers,
+units and licences, the retrieval date 2026-12-06 and the GSCPI vintage
+2026-12-01, and states the extract as 528 rows from 2018-01-01.
 
 ## How to run
 
@@ -128,7 +134,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 89 tests, offline
+pytest -q                                   # 107 tests, offline
 supply-qbr build --quarter latest           # writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
 python scripts/fetch_data.py                # optional: download fresh data (needs internet)
@@ -143,8 +149,6 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
 ## Limitations
 
-- Only six of the seven planned slides exist so far; the method and
-  sources slide is still to come.
 - The watch rules are fixed at four and the 'two quarters' rules look only
   at the last two quarters; a rule that just missed its threshold is not
   shown.

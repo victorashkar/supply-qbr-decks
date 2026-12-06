@@ -146,7 +146,24 @@ data", which sits on the master itself so it is on every slide.
    pressure (1.18). Freight fell 1.0% in Q3 2026 but only 0.9% in Q2 2026,
    so "freight down two quarters" did not trigger.
 
-The method and sources slide is still planned; see `docs/ROADMAP.md`.
+7. **Method and sources.** "Where did every number come from?" A
+   full-width table has one row per indicator: its code (for example
+   AMTMNO), who publishes it, its unit, the licence it is used under, the
+   date it was downloaded and its vintage. A *vintage* is which edition of
+   the numbers was used. Statistics agencies revise past months as better
+   information arrives, so the same month can have different values in
+   different editions. FRED always serves its latest edition, so for the
+   four FRED series the vintage is "Latest at retrieval". The New York Fed
+   file keeps every monthly edition of the GSCPI side by side; the deck uses
+   the newest one, dated 2026-12-01 in the committed data. Below the table
+   are the calculation steps in plain words: download and checksum the
+   files, keep months from 2018-01-01 (528 rows), average three months into
+   a quarter, measure change in percent or points, write the sentences from
+   threshold rules and round once. The speaker notes add each download's web
+   address, size and checksum, so anyone can download a file again and see
+   whether it is the same. The table is not typed in: the code, publisher,
+   unit and licence come from `sources.py`, and the dates come from
+   `data/extract/provenance.json`, the record the download script wrote.
 
 Each slide's speaker notes repeat the finding, name each series by its code
 and source, and say how it was calculated, so a presenter can answer "where
@@ -170,6 +187,10 @@ PowerPoint would, and checks:
 - every reading in the watch list is looked up again in the database by
   indicator, quarter and measure, must equal the number in the table, and
   must still cross its threshold;
+- every row of the method and sources table is rebuilt from `sources.py`
+  and `provenance.json` and must equal the slide cell by cell; the web
+  address recorded for each download must be the one `sources.py` names,
+  and the dates and row count in the steps must be the ones recorded;
 - every slide uses the master's layout, has no pasted pictures, and has
   speaker notes naming its series.
 
@@ -177,5 +198,6 @@ If someone edits a number by hand in PowerPoint, the verify step reports
 exactly which slide and cell no longer match. The tests do this on purpose
 (edit a table cell, change a chart point or a demand column, redraw the
 column chart as a line, colour a second column, move or delete a threshold
-line, change a watch-list value or threshold, type a number into a headline,
+line, change a watch-list value or threshold, change a vintage or licence on the
+sources table, check an old deck against a newer download, type a number into a headline,
 paste a picture) and check that each edit is caught.
