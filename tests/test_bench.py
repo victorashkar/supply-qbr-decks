@@ -64,3 +64,36 @@ def test_built_deck_reads_the_cli_output(tmp_path):
 def test_built_deck_refuses_a_failed_or_odd_build(out, tmp_path):
     with pytest.raises(ValueError):
         bench.built_deck(out, tmp_path)
+
+
+def test_results_json_describes_the_committed_latest_deck():
+    r = RESULTS
+    assert r["quarter"] == "2026Q3"
+    assert r["deck_sha256"] == sha256_file(ROOT / "artifacts" / "supply-qbr-2026Q3.pptx")
+    assert r["figures_checked"] == r["figures_matched"] == sum(s["figures_checked"] for s in r["per_slide"])
+    assert r["chart_points_checked"] == r["chart_points_data"] + r["chart_points_threshold"] == 84
+    assert (r["chart_points_data"], r["chart_points_threshold"]) == (60, 24)
+    assert [s["key"] for s in r["per_slide"]] == list(BY_SLIDE)
+    assert r["slides"] == r["slides_on_master_layout"] == 7 and r["picture_shapes"] == 0
+    assert r["dbt_tests_passed"] == r["dbt_tests"] and r["dbt_models_built"] == 3
+    assert r["builds_identical"] is True
+    fresh = r["fresh_checkout"]
+    assert fresh["verify_line"] == f"verify: {r['figures_checked']} of {r['figures_checked']} figures match"
+    assert fresh["distinct_deck_sha256"] == [r["deck_sha256"]]
+    assert fresh["min_seconds"] <= fresh["median_seconds"] <= fresh["max_seconds"]
+
+
+def test_readme_results_table_uses_results_json():
+    readme = (ROOT / "README.md").read_text()
+    r = RESULTS
+    assert "--checkout-runs" in readme
+    assert f"{r['figures_matched']} of {r['figures_checked']} match" in readme
+    total_ms = f"{r['median_seconds']['total_s'] * 1000:,.1f} ms"
+    assert total_ms in readme
+    assert f"{r['fresh_checkout']['median_seconds']:.2f} s" in readme
+    for s in r["per_slide"]:
+        row = re.search(rf"^\| {s['index']} {s['key']} \|(.*)\|$", readme, re.M)
+        assert row, s["key"]
+        cells = [c.strip() for c in row.group(1).split("|")]
+        assert cells == [str(s["text_figures"]), str(s["table_cells"]), str(s["chart_points"]),
+                         f"{s['figures_matched']} of {s['figures_checked']}"]

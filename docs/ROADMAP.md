@@ -33,7 +33,7 @@ per item, in this order.
 ## Presentation of the project
 
 14. Real slide screenshots rendered with headless LibreOffice (done).
-15. Results measured on the real data for the full seven-slide deck.
+15. Results measured on the real data for the full seven-slide deck (done).
 16. Updated architecture diagram.
 17. CHANGELOG.md with version headings.
 18. CI badge in the README.

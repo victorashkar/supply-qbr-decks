@@ -18,6 +18,12 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- `benchmarks/bench.py` reports figures checked per slide, chart points
+  split into data (60) and threshold (24), and with `--checkout-runs N` the
+  time from `git clone` to a verified deck (median 2.79 s over 5 runs on the
+  laptop in the README, libraries already installed). The README Results
+  table and `benchmarks/results.json` are re-measured on the seven-slide
+  Q3 2026 deck.
 - `python scripts/render_slides.py` draws the latest committed deck with
   headless LibreOffice: `docs/slide-summary.png` and
   `docs/slide-inventory.png` (1600 x 900) and `docs/slides.gif` (all seven
