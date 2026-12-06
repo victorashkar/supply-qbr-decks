@@ -39,7 +39,10 @@ slide is drawn" below. The deck builder only reads that file.
    1.32.
 2. **Only complete quarters.** If a quarter has only one or two months
    released so far, it is refused. Reporting a half quarter as if it were a
-   full one would mislead.
+   full one would mislead. The charts need the last 12 quarters of each
+   indicator. The tool asks the database for all 12 at once, then checks
+   that none is missing; if one is (for example a quarter in the middle
+   with no data), the deck is refused and the error names that quarter.
 3. **Quarter-over-quarter (QoQ) change.** This quarter minus the previous
    quarter. Example: Q2 = 1.38 and Q1 = 1.32 gives +0.06.
 4. **Year-over-year (YoY) change.** This quarter minus the same quarter a

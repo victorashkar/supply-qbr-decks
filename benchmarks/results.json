@@ -3,11 +3,11 @@
   "data_retrieved": "2026-12-06",
   "runs": 10,
   "median_seconds": {
-    "dbt_build_s": 2.3922,
-    "content_s": 0.0122,
-    "render_s": 0.0433,
-    "verify_s": 0.0342,
-    "total_s": 2.4869
+    "dbt_build_s": 2.5259,
+    "content_s": 0.0026,
+    "render_s": 0.0454,
+    "verify_s": 0.0181,
+    "total_s": 2.6006
   },
   "dbt_models_built": 3,
   "dbt_tests_passed": 26,

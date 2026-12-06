@@ -89,7 +89,7 @@ flowchart LR
 | `dbt/models/*.sql`, `dbt/models/schema.yml` | Staging and quarterly rollup models and their schema tests |
 | `dbt/tests/generic/*.sql` | Custom tests: unique column pairs, range per series, three months per quarter |
 | `dbt_build.py` | Runs `dbt build` and counts models built and dbt tests passed |
-| `warehouse.py` | Reads the dbt-built DuckDB file; refuses incomplete quarters |
+| `warehouse.py` | Reads the dbt-built DuckDB file, one query per series for a chart's history; refuses gaps and incomplete quarters |
 | `fmt.py` | The only place numbers are rounded and formatted for slides |
 | `findings.py` | Rules and thresholds that produce the sentences and the watch list |
 | `content.py` | What each slide says and shows, as plain data |
@@ -115,11 +115,11 @@ python benchmarks/bench.py --runs 10 --json benchmarks/results.json
 | Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
 | Slides on the single master's layout | 7 of 7 |
 | Picture shapes (pasted charts) | 0 |
-| Median time: `dbt build` (models and tests) and open the file | 2,392.2 ms |
-| Median time: compute slide content | 12.2 ms |
-| Median time: write the .pptx (including pinning its dates) | 43.3 ms |
-| Median time: reopen and verify | 34.2 ms |
-| Median total per deck | 2,486.9 ms |
+| Median time: `dbt build` (models and tests) and open the file | 2,525.9 ms |
+| Median time: compute slide content | 2.6 ms |
+| Median time: write the .pptx (including pinning its dates) | 45.4 ms |
+| Median time: reopen and verify | 18.1 ms |
+| Median total per deck | 2,600.6 ms |
 | Deck size | 67,353 bytes |
 | Distinct SHA-256 values over the 10 builds | 1 (byte-identical, same as the committed deck) |
 
@@ -129,6 +129,25 @@ load the CSV into an in-memory database before. Content and verify got
 faster (91.4 ms to 12.1 ms and 174.2 ms to 35.1 ms in that run) because they now read
 a stored quarterly table instead of a view that was recomputed on every
 query.
+
+Fetching each chart's 12 quarters in one query per series instead of one
+query per quarter cut the database queries for slide content from 60 to 5
+and for verification from 109 to 10 (counted by wrapping the DuckDB
+connection). Two benchmark runs of 10 builds on the same machine, the first
+on the per-quarter code and the second on the range query:
+
+| Median time | Per-quarter queries | One query per series |
+|---|---|---|
+| Compute slide content | 12.3 ms | 2.6 ms |
+| Reopen and verify | 35.6 ms | 18.1 ms |
+| `dbt build` and open the file | 2,511.4 ms | 2,525.9 ms |
+| Total per deck | 2,607.0 ms | 2,600.6 ms |
+
+The deck is unchanged (same SHA-256, b64d0dd9...). The 95.8 ms content time
+that prompted this change was measured before the rollup moved into a
+stored dbt table; by the time of the change that table had already brought
+it down to about 12 ms. The total barely moves because `dbt build` is
+about 97% of it.
 
 Rebuilding the same quarter now writes the same file, byte for byte. Before,
 slide text and chart values matched but the bytes did not: python-pptx
@@ -162,7 +181,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 125 tests, offline
+pytest -q                                   # 131 tests, offline
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
