@@ -1,10 +1,11 @@
 """Command line: build and verify quarterly review decks.
 
   supply-qbr build [--quarter 2026Q3|latest] [--data data/extract] [--out artifacts] [--db FILE]
+  supply-qbr build-all [--quarters 2021Q4,2023Q2,2025Q3,latest] [--data ...] [--out ...] [--db FILE]
   supply-qbr verify artifacts/supply-qbr-2026Q3.pptx [--data data/extract] [--db FILE]
   supply-qbr dbt-report dbt/target/run_results.json
 
-Without --db, build and verify first run `dbt build` over <data>/monthly.csv
+Without --db, build, build-all and verify first run `dbt build` over <data>/monthly.csv
 into build/warehouse.duckdb and print how many dbt tests passed. With --db
 they read a DuckDB file that `dbt build` has already written.
 """
@@ -22,10 +23,17 @@ from .content import DECK_SERIES, build_content
 from .provenance import Provenance, ProvenanceError, load_provenance
 from .render import render_deck
 from .verify import verify_deck
-from .warehouse import IncompleteQuarterError, Warehouse
+from .warehouse import IncompleteQuarterError, Warehouse, parse_quarter
 
 
 DEFAULT_DB = Path("build/warehouse.duckdb")
+
+# The committed example decks in artifacts/, chosen so the story differs:
+# 2021Q4 is the highest quarterly GSCPI in the extract (pressure peak),
+# 2023Q2 is the second quarter in a row the inventory ratio rose (stock
+# build), 2025Q3 has new orders down and no watch rule triggered, and
+# "latest" is the newest quarter complete for all five series.
+EXAMPLE_QUARTERS = ("2021Q4", "2023Q2", "2025Q3", "latest")
 
 
 def _load(data_dir: Path, db: Path | None) -> tuple[Warehouse, Provenance]:
@@ -41,17 +49,60 @@ def deck_path(out_dir: Path, quarter: str) -> Path:
     return out_dir / f"supply-qbr-{quarter}.pptx"
 
 
-def cmd_build(args) -> int:
-    wh, provenance = _load(args.data, args.db)
-    quarter = wh.latest_complete_quarter(DECK_SERIES) if args.quarter == "latest" else args.quarter
-    deck = build_content(wh, quarter, provenance)
-    path = render_deck(deck, deck_path(args.out, quarter))
+def resolve_quarters(wh: Warehouse, quarters: list[str]) -> list[str]:
+    """Replace "latest" with the newest complete quarter, check the format and
+    drop repeats (keeping the first), so "2026Q3,latest" builds one deck."""
+    out: list[str] = []
+    for q in quarters:
+        q = wh.latest_complete_quarter(DECK_SERIES) if q == "latest" else q
+        parse_quarter(q)
+        if q not in out:
+            out.append(q)
+    return out
+
+
+def parse_quarter_list(text: str) -> list[str]:
+    quarters = [q.strip() for q in text.split(",") if q.strip()]
+    if not quarters:
+        raise argparse.ArgumentTypeError("give at least one quarter, for example 2021Q4,latest")
+    for q in quarters:
+        if q != "latest":
+            try:
+                parse_quarter(q)
+            except ValueError as exc:
+                raise argparse.ArgumentTypeError(str(exc)) from None
+    return quarters
+
+
+def _write_and_verify(wh: Warehouse, deck, out: Path) -> bool:
+    path = render_deck(deck, deck_path(out, deck.quarter))
     report = verify_deck(path, wh, deck)
     print(f"built {path} ({len(deck.slides)} slides)")
     print(report.summary_line())
     for err in report.errors:
         print(f"  {err}")
-    return 0 if report.ok else 1
+    return report.ok
+
+
+def cmd_build(args) -> int:
+    wh, provenance = _load(args.data, args.db)
+    [quarter] = resolve_quarters(wh, [args.quarter])
+    deck = build_content(wh, quarter, provenance)
+    return 0 if _write_and_verify(wh, deck, args.out) else 1
+
+
+def cmd_build_all(args) -> int:
+    """Build and verify one deck per quarter from a single dbt build.
+
+    The content of every deck is computed before any file is written, so a
+    quarter that is incomplete (or lacks the 12 quarters of chart history)
+    stops the run with the output folder untouched.
+    """
+    wh, provenance = _load(args.data, args.db)
+    decks = [build_content(wh, q, provenance) for q in resolve_quarters(wh, args.quarters)]
+    ok = [_write_and_verify(wh, deck, args.out) for deck in decks]
+    print(f"build-all: {sum(ok)} of {len(decks)} decks verified")
+    return 0 if all(ok) else 1
 
 
 def cmd_verify(args) -> int:
@@ -86,6 +137,14 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--db", type=Path, default=None,
                    help="DuckDB file already built by dbt build (default: run dbt build first)")
     b.set_defaults(func=cmd_build)
+    a = sub.add_parser("build-all", help="build and verify several quarters' decks from one dbt build")
+    a.add_argument("--quarters", type=parse_quarter_list, default=list(EXAMPLE_QUARTERS),
+                   help="comma-separated quarters, 'latest' allowed (default: %s)" % ",".join(EXAMPLE_QUARTERS))
+    a.add_argument("--data", type=Path, default=Path("data/extract"))
+    a.add_argument("--out", type=Path, default=Path("artifacts"))
+    a.add_argument("--db", type=Path, default=None,
+                   help="DuckDB file already built by dbt build (default: run dbt build first)")
+    a.set_defaults(func=cmd_build_all)
     v = sub.add_parser("verify", help="check a saved deck against the data")
     v.add_argument("deck", type=Path)
     v.add_argument("--data", type=Path, default=Path("data/extract"))
