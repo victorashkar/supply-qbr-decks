@@ -2,8 +2,8 @@
 
 Usage: python benchmarks/bench.py [--runs 5] [--quarter latest] [--json out.json]
 
-For each run it times the four stages separately (load CSV into DuckDB,
-compute slide content, write the .pptx, reopen and verify it) and reports
+For each run it times the four stages separately (dbt build of the
+DuckDB warehouse with its tests, compute slide content, write the .pptx, reopen and verify it) and reports
 the median. It also reports what the verifier covered on the last run.
 """
 
@@ -33,8 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def run_once(data: Path, quarter: str, provenance: Provenance, out: Path) -> tuple[dict, object, str]:
     t = {}
     t0 = time.perf_counter()
-    wh = Warehouse(data / "monthly.csv")
-    t["load_s"] = time.perf_counter() - t0
+    wh = Warehouse.from_csv(data / "monthly.csv", out / "bench.duckdb")
+    t["dbt_build_s"] = time.perf_counter() - t0
     q = wh.latest_complete_quarter(DECK_SERIES) if quarter == "latest" else quarter
     t0 = time.perf_counter()
     deck = build_content(wh, q, provenance)
@@ -46,7 +46,7 @@ def run_once(data: Path, quarter: str, provenance: Provenance, out: Path) -> tup
     report = verify_deck(path, wh, deck)
     t["verify_s"] = time.perf_counter() - t0
     t["total_s"] = sum(t.values())
-    return t, report, str(path)
+    return t, (report, wh.dbt_summary), str(path)
 
 
 def main() -> None:
@@ -62,7 +62,7 @@ def main() -> None:
     timings = []
     with tempfile.TemporaryDirectory() as tmp:
         for _ in range(args.runs):
-            t, report, path = run_once(args.data, args.quarter, provenance, Path(tmp))
+            t, (report, dbt), path = run_once(args.data, args.quarter, provenance, Path(tmp))
             timings.append(t)
         prs = Presentation(path)
         slides = list(prs.slides)
@@ -78,6 +78,9 @@ def main() -> None:
         "data_retrieved": retrieved,
         "runs": args.runs,
         "median_seconds": {k: round(v, 4) for k, v in median.items()},
+        "dbt_models_built": dbt.models_ok,
+        "dbt_tests_passed": dbt.tests_passed,
+        "dbt_tests": dbt.tests,
         "figures_checked": report.checked,
         "figures_matched": report.matched,
         "chart_points_checked": sum(s.chart_points for s in report.slides),
@@ -90,7 +93,8 @@ def main() -> None:
     }
     print(f"quarter {result['quarter']} (data retrieved {retrieved}), {args.runs} runs")
     for k, v in result["median_seconds"].items():
-        print(f"  median {k:<10} {v * 1000:8.1f} ms")
+        print(f"  median {k:<12} {v * 1000:8.1f} ms")
+    print(f"  {dbt.summary_line()}")
     print(f"  {report.summary_line()}")
     print(f"  chart points checked: {result['chart_points_checked']}")
     print(f"  slides on master layout: {on_master} of {len(slides)}; picture shapes: {pictures}")

@@ -26,7 +26,12 @@ with the previous month.
 
 ## The calculations
 
-All calculations are in one SQL file, `src/supply_qbr/sql/quarterly.sql`.
+All calculations are in one SQL file, `dbt/models/marts/quarterly.sql`. It
+is part of a small dbt project (dbt is a tool that runs SQL files in order
+and tests their results). `dbt build` reads the monthly extract into a
+staging table, builds the quarterly table from it into one DuckDB database
+file, and runs the checks described under "Checks on the data before any
+slide is drawn" below. The deck builder only reads that file.
 
 1. **Quarter average.** Each indicator is published monthly. A quarter's
    value is the simple average of its three months. Example: if the ratio is
@@ -46,8 +51,34 @@ All calculations are in one SQL file, `src/supply_qbr/sql/quarterly.sql`.
    (going from -0.03 to 1.18 would be a "-3,600%" change).
 
 These steps are checked by hand-worked examples in `tests/test_warehouse.py`
+(run against the database dbt builds)
 and `tests/test_content.py`, using small synthetic numbers that are
 labelled as synthetic.
+
+## Checks on the data before any slide is drawn
+
+dbt runs 26 tests, listed in `dbt/models/schema.yml`. A deck is only built
+if all of them pass. In plain words they check:
+
+- **No blanks.** Every row has an indicator code, a month and a value, and
+  every quarter has an average.
+- **No double counting.** Each indicator has at most one value per month,
+  and at most one row per quarter. A month loaded twice would otherwise
+  weigh twice in the average.
+- **Only known indicators.** The code must be one of the five above.
+- **Values in a sensible range for that indicator.** Each indicator has its
+  own unit, so each has its own range: new orders $200bn to $1,000bn a month
+  (written in $ millions), the inventories-to-sales ratio 1.0 to 2.0 months,
+  the retail ratio 0.8 to 2.0 months, the freight index 50 to 250, and the
+  GSCPI -5 to +5 standard deviations. The ranges are wide on purpose: the
+  2018-2026 data runs from $362bn to $685bn, 1.26 to 1.74, 1.10 to 1.68,
+  123.7 to 140.6 and -1.56 to 4.43. They catch a wrong unit (new orders
+  typed in billions instead of millions) or a broken download, not an
+  unusual quarter.
+- **Three months behind every quarter.** A custom test counts the months
+  behind each reported quarter and fails unless it is exactly three. The
+  tests prove this works by loosening the rollup on purpose so it keeps a
+  one-month quarter, and checking that this test then fails.
 
 ## How the sentences are written
 
