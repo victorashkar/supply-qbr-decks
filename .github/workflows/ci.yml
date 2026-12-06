@@ -30,8 +30,19 @@ jobs:
       - name: Rebuild the example decks from the dbt-built warehouse and verify the committed ones
         run: |
           supply-qbr build-all --out build/decks --db build/warehouse.duckdb
+          mkdir -p build/verify
+          status=0
           for deck in artifacts/supply-qbr-*.pptx; do
-            supply-qbr verify "$deck" --db build/warehouse.duckdb
+            name=$(basename "$deck" .pptx)
+            supply-qbr verify "$deck" --db build/warehouse.duckdb --json "build/verify/$name.json" || status=1
           done
+          exit $status
+      - name: Upload the verify reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-reports-py${{ matrix.python-version }}
+          path: build/verify/*.json
+          if-no-files-found: error
       - name: Benchmark
         run: python benchmarks/bench.py --runs 5

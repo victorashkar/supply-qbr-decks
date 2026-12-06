@@ -16,7 +16,7 @@
     "data storytelling"
   ],
   "bullets": [
-    "Built Python/dbt-DuckDB pipeline writing byte-identical QBR decks for 4 quarters; 671/671 figures verified"
+    "Built Python/dbt-DuckDB QBR deck pipeline for 4 quarters; 671/671 figures verified, per-slide JSON report in CI"
   ],
   "summary": {
     "what": "A Python tool that builds quarterly business review PowerPoint decks about the US supply chain from public FRED and New York Fed data, with native editable charts and tables, speaker notes and one slide master, then verifies every figure on the saved deck against the data; example decks for four quarters (2021 pressure peak, 2023 inventory build, Q3 2025, latest) are committed.",

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "supply-qbr verify report",
+  "description": "Written by `supply-qbr verify DECK --json REPORT`. A figure is one number in slide text, one numeric table cell or one chart point; figures_checked = text_figures + table_cells + chart_points at slide and deck level.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "deck", "quarter", "ok", "figures_checked", "figures_matched",
+               "percent_matched", "text_figures", "table_cells", "chart_points",
+               "error_count", "errors", "slides"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "deck": {"type": "string", "description": "Path of the .pptx as given on the command line"},
+    "quarter": {"type": "string", "pattern": "^[0-9]{4}Q[1-4]$"},
+    "ok": {"type": "boolean", "description": "True when every figure matched and no slide or deck error was found"},
+    "figures_checked": {"type": "integer", "minimum": 0},
+    "figures_matched": {"type": "integer", "minimum": 0},
+    "percent_matched": {"$ref": "#/$defs/percent"},
+    "text_figures": {"type": "integer", "minimum": 0},
+    "table_cells": {"type": "integer", "minimum": 0},
+    "chart_points": {"type": "integer", "minimum": 0},
+    "error_count": {"type": "integer", "minimum": 0, "description": "Deck-level errors plus every slide's errors"},
+    "errors": {"type": "array", "items": {"type": "string"}, "description": "Deck-level errors only (slide count, masters, quarter)"},
+    "slides": {"type": "array", "items": {"$ref": "#/$defs/slide"}}
+  },
+  "$defs": {
+    "percent": {
+      "description": "figures_matched / figures_checked x 100, one decimal; null when nothing was checked",
+      "oneOf": [{"type": "number", "minimum": 0, "maximum": 100}, {"type": "null"}]
+    },
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "key", "ok", "figures_checked", "figures_matched", "percent_matched",
+                   "text_figures", "table_cells", "chart_points", "errors"],
+      "properties": {
+        "index": {"type": "integer", "minimum": 1},
+        "key": {"enum": ["summary", "demand", "inventory", "freight", "pressure", "watch", "method"]},
+        "ok": {"type": "boolean"},
+        "figures_checked": {"type": "integer", "minimum": 0},
+        "figures_matched": {"type": "integer", "minimum": 0},
+        "percent_matched": {"$ref": "#/$defs/percent"},
+        "text_figures": {"type": "integer", "minimum": 0},
+        "table_cells": {"type": "integer", "minimum": 0},
+        "chart_points": {"type": "integer", "minimum": 0},
+        "errors": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}
