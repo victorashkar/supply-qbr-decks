@@ -356,3 +356,68 @@ def test_threshold_series_need_a_line_chart():
         _chart(New().slides.add_slide(New().slide_layouts[6]), spec)
     with pytest.raises(ValueError, match="unknown threshold"):
         ChartSpec(["Q1 2024"], [], "0", 0, thresholds=[("nope", "n")])
+
+
+def test_long_headline_fails_verification(full_wh, tmp_path):
+    """A headline that is right about the data but too long for its box.
+
+    The words are added before rendering, so the text, figures and notes
+    all check out; only the layout check can catch it.
+    """
+    deck = build_content(full_wh, "2024Q4", PROV)
+    inventory = deck.slides[2]
+    inventory.headline += (
+        ", which leaves retailers and wholesalers holding roughly the same weeks of"
+        " stock as they did in the previous quarter"
+    )
+    assert len(inventory.headline) > 134
+    path = render_deck(deck, tmp_path / "long.pptx")
+    report = verify_deck(path, full_wh, deck)
+    assert not report.ok
+    assert report.matched == report.checked  # every figure still matches
+    # 228 characters at 67 per line need 4 lines: 4 x 31.2 pt + 7.2 pt of
+    # margins = 132 pt = 1.83 in, in a box 1.00 in tall that holds 2 lines.
+    assert len(inventory.headline) == 228
+    assert report.errors == [
+        f"slide 3: title text overflows its box: needs 1.83 in of 1.00 in "
+        f"({len(inventory.headline)} characters, budget 134 at 26 pt)"
+    ]
+    assert report.to_dict()["slides"][2]["ok"] is False
+
+
+def test_shape_moved_off_the_slide_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        _shape(prs.slides[1], "Chart").left = Inches(6)
+
+    _tamper(path, edit)
+    errors = verify_deck(path, wh, deck).errors
+    assert any(e.startswith("slide 2: Chart is not on the slide") for e in errors)
+    # Moved right, the chart now also sits on the table and the text beside it.
+    assert "slide 2: Chart overlaps Table" in errors
+    assert "slide 2: Chart overlaps Body" in errors
+
+
+def test_shape_moved_onto_the_data_label_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        _shape(prs.slides[0], "Source").width = Inches(10)  # into the label at 9.6 in
+
+    _tamper(path, edit)
+    errors = verify_deck(path, wh, deck).errors
+    assert errors == ["slide 1: Source overlaps Data label"]
+
+
+def test_table_cell_that_wraps_and_grows_into_the_text_below_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        table = _shape(prs.slides[2], "Table").table
+        cell = table.cell(1, 0)
+        cell.text_frame.paragraphs[0].runs[0].text = " ".join(["Retail"] * 40)
+
+    _tamper(path, edit)
+    errors = verify_deck(path, wh, deck).errors
+    assert "slide 3: Table overlaps Body" in errors
