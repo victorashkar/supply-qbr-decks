@@ -1,0 +1,219 @@
+"""Reopen a saved deck and check every figure on it against the data.
+
+Checks, per slide:
+  * layout comes from the single QBR master and there are no picture shapes;
+  * the headline, section, body and source text equal the expected text, and
+    every number token found in that text is one the slide is allowed to show;
+  * every table cell equals the expected cell;
+  * every chart category and point equals the quarter average from DuckDB,
+    read straight from the warehouse (not from the content objects);
+  * speaker notes are non-empty and name every series on the slide.
+
+A "figure" is one number token in slide text, one numeric table cell, or one
+chart point. The report counts how many were checked and how many matched.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+from .content import DeckContent, SlideContent
+from .template import CONTENT_LAYOUT
+from .warehouse import Warehouse, quarter_label
+
+# Quarter labels ("Q3 2026") are names, not figures; dates are figures.
+QUARTER_LABEL_RE = re.compile(r"\bQ[1-4] \d{4}\b")
+NUMBER_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\$?[+-]?\d+(?:\.\d+)?(?:bn|%)?")
+# Words in fixed explanatory text that contain digits but are not data.
+STATIC_TOKENS = {"2000", "100"}
+TOLERANCE = 1e-9
+
+
+def number_tokens(text: str) -> list[str]:
+    stripped = QUARTER_LABEL_RE.sub(" ", text)
+    return [t for t in NUMBER_RE.findall(stripped) if t not in STATIC_TOKENS]
+
+
+def _bare(token: str) -> str:
+    """'+1.2%' and '1.2%' are the same figure written with or without sign."""
+    return token.lstrip("+")
+
+
+@dataclass
+class SlideReport:
+    index: int
+    key: str
+    checked: int = 0
+    matched: int = 0
+    chart_points: int = 0
+    errors: list[str] = field(default_factory=list)
+
+    def check(self, ok: bool, message: str) -> None:
+        self.checked += 1
+        if ok:
+            self.matched += 1
+        else:
+            self.errors.append(message)
+
+
+@dataclass
+class DeckReport:
+    path: str
+    slides: list[SlideReport]
+    structural_errors: list[str] = field(default_factory=list)
+
+    @property
+    def checked(self) -> int:
+        return sum(s.checked for s in self.slides)
+
+    @property
+    def matched(self) -> int:
+        return sum(s.matched for s in self.slides)
+
+    @property
+    def errors(self) -> list[str]:
+        return self.structural_errors + [e for s in self.slides for e in s.errors]
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors and self.checked == self.matched
+
+    def summary_line(self) -> str:
+        return f"verify: {self.matched} of {self.checked} figures match"
+
+
+def _shape(slide, name):
+    for shape in slide.shapes:
+        if shape.name == name:
+            return shape
+    return None
+
+
+def _text_of(slide, name) -> str | None:
+    shape = _shape(slide, name)
+    return None if shape is None else shape.text_frame.text
+
+
+def _check_text(rep: SlideReport, slide, content: SlideContent) -> None:
+    expected = {
+        "title": content.headline,
+        "Section": content.section.upper(),
+        "Source": content.source,
+    }
+    if content.bullets:
+        expected["Body"] = "\n".join(content.bullets)
+    found_text = []
+    for name, want in expected.items():
+        got = slide.shapes.title.text_frame.text if name == "title" else _text_of(slide, name)
+        if got != want:
+            rep.errors.append(f"slide {rep.index} {name}: text differs: {got!r} != {want!r}")
+        if got:
+            found_text.append(got)
+    allowed = {_bare(f) for f in content.figures}
+    for token in number_tokens("\n".join(found_text)):
+        rep.check(_bare(token) in allowed, f"slide {rep.index}: number {token!r} not backed by data")
+    # Every figure the content intended to show must actually be on the slide.
+    shown = Counter(_bare(t) for t in number_tokens("\n".join(found_text)))
+    for fig in set(content.figures):
+        if shown[_bare(fig)] == 0:
+            rep.errors.append(f"slide {rep.index}: expected figure {fig!r} missing")
+
+
+def _check_table(rep: SlideReport, slide, content: SlideContent) -> None:
+    if content.table is None:
+        return
+    shape = _shape(slide, "Table")
+    if shape is None or not shape.has_table:
+        rep.errors.append(f"slide {rep.index}: table missing")
+        return
+    table = shape.table
+    want = [content.table.header] + content.table.rows
+    if len(table.rows) != len(want) or len(table.columns) != len(want[0]):
+        rep.errors.append(f"slide {rep.index}: table shape differs")
+        return
+    for r, row in enumerate(want):
+        for c, cell_want in enumerate(row):
+            got = table.cell(r, c).text
+            if r > 0 and c > 0:
+                rep.check(got == cell_want, f"slide {rep.index} cell ({r},{c}): {got!r} != {cell_want!r}")
+            elif got != cell_want:
+                rep.errors.append(f"slide {rep.index} label ({r},{c}): {got!r} != {cell_want!r}")
+
+
+def _check_chart(rep: SlideReport, slide, content: SlideContent, wh: Warehouse, quarter: str) -> None:
+    if content.chart is None:
+        return
+    shape = _shape(slide, "Chart")
+    if shape is None or not shape.has_chart:
+        rep.errors.append(f"slide {rep.index}: chart missing")
+        return
+    plot = shape.chart.plots[0]
+    n = len(content.chart.categories)
+    want_cats = [quarter_label(r.quarter) for r in wh.history(content.chart.series[0][0], quarter, n)]
+    if list(plot.categories) != want_cats:
+        rep.errors.append(f"slide {rep.index}: chart categories differ")
+    got_series = list(plot.series)
+    if len(got_series) != len(content.chart.series):
+        rep.errors.append(f"slide {rep.index}: chart has {len(got_series)} series")
+        return
+    for series, (sid, name, _) in zip(got_series, content.chart.series):
+        if series.name != name:
+            rep.errors.append(f"slide {rep.index}: series name {series.name!r} != {name!r}")
+        truth = [r.avg_value for r in wh.history(sid, quarter, n)]
+        values = list(series.values)
+        if len(values) != len(truth):
+            rep.errors.append(f"slide {rep.index}: {sid} has {len(values)} points, want {len(truth)}")
+            continue
+        for i, (got, want) in enumerate(zip(values, truth)):
+            rep.chart_points += 1
+            rep.check(
+                got is not None and abs(got - want) <= TOLERANCE,
+                f"slide {rep.index} {sid} point {i}: {got} != {want}",
+            )
+
+
+def _check_notes(rep: SlideReport, slide, content: SlideContent) -> None:
+    if not slide.has_notes_slide:
+        rep.errors.append(f"slide {rep.index}: no speaker notes")
+        return
+    notes = slide.notes_slide.notes_text_frame.text
+    if not notes.strip():
+        rep.errors.append(f"slide {rep.index}: empty speaker notes")
+    for sid in content.series_ids:
+        if sid not in notes:
+            rep.errors.append(f"slide {rep.index}: notes do not name {sid}")
+    if "average" not in notes:
+        rep.errors.append(f"slide {rep.index}: notes do not state the calculation")
+
+
+def verify_deck(path: Path, wh: Warehouse, deck: DeckContent) -> DeckReport:
+    prs = Presentation(path)
+    report = DeckReport(str(path), [])
+    if len(prs.slide_masters) != 1:
+        report.structural_errors.append(f"{len(prs.slide_masters)} slide masters, want 1")
+    if prs.core_properties.subject != deck.quarter:
+        report.structural_errors.append(
+            f"deck is for {prs.core_properties.subject!r}, expected {deck.quarter!r}"
+        )
+    slides = list(prs.slides)
+    if len(slides) != len(deck.slides):
+        report.structural_errors.append(f"{len(slides)} slides, want {len(deck.slides)}")
+    for i, (slide, content) in enumerate(zip(slides, deck.slides), start=1):
+        rep = SlideReport(i, content.key)
+        if slide.slide_layout.name != CONTENT_LAYOUT:
+            rep.errors.append(f"slide {i}: layout {slide.slide_layout.name!r}")
+        pictures = [s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]
+        if pictures:
+            rep.errors.append(f"slide {i}: {len(pictures)} picture shapes")
+        _check_text(rep, slide, content)
+        _check_table(rep, slide, content)
+        _check_chart(rep, slide, content, wh, deck.quarter)
+        _check_notes(rep, slide, content)
+        report.slides.append(rep)
+    return report
