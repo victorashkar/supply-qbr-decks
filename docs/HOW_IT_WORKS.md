@@ -105,8 +105,28 @@ data", which sits on the master itself so it is on every slide.
    A line is used here instead of columns because an index level is not an
    amount whose length from zero means anything; the change is what matters.
 
-Planned slides (pressure, risks and watch list, method and
-sources) are listed in `docs/ROADMAP.md`.
+5. **Supply chain pressure.** The New York Fed's GSCPI for the last 12
+   quarters as a native line chart, with the reported quarter marked in the
+   accent colour and two dashed lines at **+1.0** and **-1.0**. The index is
+   measured in *standard deviations*. A standard deviation is the typical
+   size of a swing away from the average. The New York Fed scales the index
+   so its long-run average is 0 and one typical swing is 1, so a reading of
+   +1.18 means pressure was about 1.2 typical swings above normal. If
+   readings followed a bell curve, about two thirds of them would sit
+   between -1 and +1, so a quarter outside the dashed lines is unusual. The
+   dashed lines are not drawn shapes: each is a chart series whose 12 values
+   are all +1.0 (or all -1.0), taken from the same thresholds the findings
+   rule uses, so they move with the data in Edit Data and the verifier can
+   check them. The headline is the pressure finding ("well above", "well
+   below" or "within one standard deviation"; exactly +1.0 counts as
+   within). The table shows the previous and current quarter and the change
+   in points, not percent, because the index crosses zero. A bullet counts
+   how many of the 12 quarters were above +1.0 and below -1.0. In the Q3
+   2026 deck the index averaged 1.18, down from 1.60 in Q2 2026, and 2 of
+   the 12 quarters were above +1.0.
+
+Planned slides (risks and watch list, method and sources) are listed in
+`docs/ROADMAP.md`.
 
 Each slide's speaker notes repeat the finding, name each series by its code
 and source, and say how it was calculated, so a presenter can answer "where
@@ -125,11 +145,13 @@ PowerPoint would, and checks:
   to get billions);
 - each chart is the expected kind (column or line) and only the reported
   quarter is drawn in the accent colour;
+- every point of the pressure chart's two threshold lines equals the +1.0
+  and -1.0 thresholds written in `findings.py`;
 - every slide uses the master's layout, has no pasted pictures, and has
   speaker notes naming its series.
 
 If someone edits a number by hand in PowerPoint, the verify step reports
 exactly which slide and cell no longer match. The tests do this on purpose
 (edit a table cell, change a chart point or a demand column, redraw the
-column chart as a line, colour a second column, type a number into a headline,
-paste a picture) and check that each edit is caught.
+column chart as a line, colour a second column, move or delete a threshold
+line, type a number into a headline, paste a picture) and check that each edit is caught.

@@ -15,4 +15,4 @@ quarter's three months, so every quarter average equals that value:
 | ISRATIO | 1.50 - 0.02 * i |
 | RETAILIRSA | 1.30 |
 | TSIFRGHT | 130 + 0.5 * i |
-| GSCPI | 0.5, except -1.5 in 2024 Q4 |
+| GSCPI | 0.5, except 1.5 in 2022 Q2 (i = 1) and -1.5 in 2024 Q4 (i = 11) |

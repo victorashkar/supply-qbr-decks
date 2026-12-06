@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_MARKER_STYLE
+from pptx.enum.dml import MSO_LINE_DASH_STYLE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Pt
 
@@ -81,11 +82,24 @@ def _style_column_series(series, colour, highlight_index: int) -> None:
     point.format.fill.fore_color.rgb = ACCENT
 
 
+def _style_threshold_series(series) -> None:
+    """A thin dashed grey line with no markers: a reference, not data."""
+    series.smooth = False
+    series.format.line.color.rgb = GREY
+    series.format.line.width = Pt(1.5)
+    series.format.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+    series.marker.style = XL_MARKER_STYLE.NONE
+
+
 def _chart(slide, spec: ChartSpec, where: str = "chart"):
+    if spec.thresholds and spec.kind != "line":
+        raise ValueError("threshold series are drawn on line charts only")
     data = CategoryChartData(number_format=spec.number_format)
     data.categories = spec.categories
     for _, name, values in spec.series:
         data.add_series(name, values)
+    for key, name in spec.thresholds:
+        data.add_series(name, spec.threshold_values(key))
     frame = slide.shapes.add_chart(CHART_TYPES[spec.kind], *region(where), data)
     frame.name = "Chart"
     chart = frame.chart
@@ -105,8 +119,11 @@ def _chart(slide, spec: ChartSpec, where: str = "chart"):
         chart.value_axis.minimum_scale = 0
         chart.plots[0].gap_width = 60
     style = _style_column_series if spec.kind == "column" else _style_line_series
-    for i, series in enumerate(chart.plots[0].series):
+    plotted = list(chart.plots[0].series)
+    for i, series in enumerate(plotted[: len(spec.series)]):
         style(series, SERIES_COLOURS[i % len(SERIES_COLOURS)], spec.highlight_index)
+    for series in plotted[len(spec.series):]:
+        _style_threshold_series(series)
     return frame
 
 

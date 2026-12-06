@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from . import fmt
-from .findings import Finding, all_findings, headline, ratio_trend
+from .findings import THRESHOLDS, Finding, all_findings, headline, pressure_band, ratio_trend
 from .sources import SERIES
 from .warehouse import QuarterRow, Warehouse, quarter_label, shift_quarter
 
@@ -43,12 +43,22 @@ class ChartSpec:
     # Warehouse value / scale = plotted value. New orders are stored in
     # millions of dollars and plotted in billions, so scale = 1000.
     scale: float = 1.0
+    # Constant reference lines drawn as extra chart series after `series`:
+    # (THRESHOLDS key, display name). Each point equals THRESHOLDS[key], so the
+    # line stays a native, editable series and verify can check it.
+    thresholds: list[tuple[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.kind not in CHART_KINDS:
             raise ValueError(f"chart kind must be one of {CHART_KINDS}, got {self.kind!r}")
         if self.scale <= 0:
             raise ValueError("chart scale must be positive")
+        for key, _ in self.thresholds:
+            if key not in THRESHOLDS:
+                raise ValueError(f"unknown threshold {key!r}")
+
+    def threshold_values(self, key: str) -> list[float]:
+        return [THRESHOLDS[key]] * len(self.categories)
 
 
 @dataclass
@@ -345,15 +355,90 @@ def freight_slide(
     )
 
 
+PRESSURE_THRESHOLDS = [
+    ("gscpi_high", f"{fmt.signed(THRESHOLDS['gscpi_high'], 1)}: well above normal"),
+    ("gscpi_low", f"{fmt.signed(THRESHOLDS['gscpi_low'], 1)}: well below normal"),
+]
+
+
+def pressure_slide(
+    quarter: str, hist: dict[str, list[QuarterRow]], pressure: Finding, retrieved: str
+) -> SlideContent:
+    """GSCPI: 12 quarter averages as a line, with the +1.0 and -1.0 thresholds as series."""
+    sid = "GSCPI"
+    rows = hist[sid]
+    chart = ChartSpec(
+        categories=[quarter_label(r.quarter) for r in rows],
+        series=[(sid, "GSCPI, standard deviations (quarter average)",
+                 [r.avg_value for r in rows])],
+        number_format="0.0",
+        highlight_index=len(rows) - 1,
+        thresholds=list(PRESSURE_THRESHOLDS),
+    )
+    last = rows[-1]
+    prev_q = shift_quarter(quarter, -1)
+    table = TableSpec(
+        ["GSCPI", quarter_label(prev_q), quarter_label(quarter), "QoQ", "YoY"],
+        [[
+            "Std. deviations",
+            fmt.sd(last.prev_q_value) if last.prev_q_value is not None else "n/a",
+            fmt.sd(last.avg_value),
+            change_text(sid, None, last.qoq_diff),
+            change_text(sid, None, last.yoy_diff),
+        ]],
+    )
+    high = fmt.signed(THRESHOLDS["gscpi_high"], 1)
+    low = fmt.signed(THRESHOLDS["gscpi_low"], 1)
+    bands = [pressure_band(r.avg_value) for r in rows]
+    n_all, n_high, n_low = str(len(rows)), str(bands.count("high")), str(bands.count("low"))
+    bullets = [
+        "The index is measured in standard deviations from its long-run average: "
+        f"zero is normal pressure; the dashed lines mark {high} and {low}.",
+        f"Of the last {n_all} quarters, {n_high} averaged above {high} "
+        f"and {n_low} below {low}.",
+    ]
+    notes = (
+        f"Finding: {pressure.sentence}\n"
+        f"Chart: quarter average of the monthly GSCPI for the last {len(rows)} quarters; "
+        f"the marker in the accent colour is {quarter_label(quarter)}. The two dashed "
+        f"lines are constant chart series at {high} and {low} (THRESHOLDS in findings.py), "
+        "so they stay editable in Edit Data.\n"
+        "Standard deviations: the New York Fed scales the index so that its long-run "
+        "average is zero and one standard deviation, the typical size of a swing away "
+        "from that average, is one. A reading of +1.0 means pressure one typical swing "
+        "above normal. If readings followed a normal distribution, about two thirds "
+        "would fall between -1.0 and +1.0, so a quarter outside the band is unusual.\n"
+        f"Rule: above {high} is 'well above its long-run average', below {low} 'well "
+        "below', otherwise 'within one standard deviation'.\n"
+        "Table: QoQ and YoY are changes in points (this quarter's average minus the "
+        "earlier quarter's), not percent, because the index crosses zero.\n"
+        + _calc_note([sid])
+    )
+    return SlideContent(
+        key="pressure",
+        section=f"Supply chain pressure | {quarter_label(quarter)}",
+        headline=pressure.sentence,
+        source=_source_line([sid], retrieved),
+        notes=notes,
+        series_ids=[sid],
+        bullets=bullets,
+        chart=chart,
+        table=table,
+        figures=list(pressure.figures) + [high, low, n_all, n_high, n_low, retrieved],
+    )
+
+
 def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
     hist = {sid: wh.history(sid, quarter, CHART_QUARTERS) for sid in DECK_SERIES}
     findings = all_findings(hist)
     orders = next(f for f in findings if f.rule.startswith("orders_"))
     freight = next(f for f in findings if f.rule.startswith("freight_"))
+    pressure = next(f for f in findings if f.rule.startswith("gscpi_"))
     slides = [
         summary_slide(quarter, hist, findings, retrieved),
         demand_slide(quarter, hist, orders, retrieved),
         inventory_slide(quarter, hist, retrieved),
         freight_slide(quarter, hist, freight, retrieved),
+        pressure_slide(quarter, hist, pressure, retrieved),
     ]
     return DeckContent(quarter, retrieved, slides)

@@ -3,19 +3,19 @@
   "data_retrieved": "2026-12-06",
   "runs": 10,
   "median_seconds": {
-    "load_s": 0.0193,
-    "content_s": 0.0899,
-    "render_s": 0.0246,
-    "verify_s": 0.1322,
-    "total_s": 0.2655
+    "load_s": 0.0202,
+    "content_s": 0.0937,
+    "render_s": 0.0316,
+    "verify_s": 0.1762,
+    "total_s": 0.325
   },
-  "figures_checked": 96,
-  "figures_matched": 96,
-  "chart_points_checked": 48,
-  "slides": 4,
-  "slides_on_master_layout": 4,
+  "figures_checked": 145,
+  "figures_matched": 145,
+  "chart_points_checked": 84,
+  "slides": 5,
+  "slides_on_master_layout": 5,
   "picture_shapes": 0,
-  "deck_bytes": 48531,
+  "deck_bytes": 59090,
   "python": "3.12.14",
   "machine": "arm64"
 }

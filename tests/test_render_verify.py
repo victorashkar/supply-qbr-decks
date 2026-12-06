@@ -37,7 +37,7 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     wh, deck, path = built
     report = verify_deck(path, wh, deck)
     assert report.ok, report.errors
-    summary, demand, inventory, freight = report.slides
+    summary, demand, inventory, freight, pressure = report.slides
     # Summary: 3 headline numbers + 5 bullet numbers (orders 1.7%, ratio 1.30
     # and 1.28, freight +0.4%, GSCPI -1.50) + 1 date in the source line = 9
     # text figures, plus 5 rows x 3 numeric columns = 15 cells.
@@ -54,8 +54,13 @@ def test_clean_deck_passes_with_every_figure_counted(built):
     # 1 row x 4 numeric cells = 4, and 1 series x 12 quarters = 12 points.
     assert freight.chart_points == 12
     assert freight.checked == 3 + 4 + 12
-    # 24 + 19 + 36 + 19 = 98
-    assert report.summary_line() == "verify: 98 of 98 figures match"
+    # Pressure: headline -1.50 (1) + bullet 1 "+1.0", "-1.0" (2) + bullet 2
+    # "12", "1", "+1.0", "1", "-1.0" (5) + date (1) = 9 text figures,
+    # 1 row x 4 numeric cells = 4, and 12 GSCPI points + 2 thresholds x 12 = 36.
+    assert pressure.chart_points == 36
+    assert pressure.checked == 9 + 4 + 36
+    # 24 + 19 + 36 + 19 + 49 = 147
+    assert report.summary_line() == "verify: 147 of 147 figures match"
 
 
 def test_chart_is_native_with_embedded_workbook(built):
@@ -267,3 +272,78 @@ def test_edited_freight_point_and_cell_are_caught(built):
         "slide 4 TSIFRGHT point 7: 134.0 != 133.5",
     ]
     assert report.matched == report.checked - 2
+
+
+def _replace_series(chart, index, values):
+    from pptx.chart.data import CategoryChartData
+
+    data = CategoryChartData()
+    data.categories = list(chart.plots[0].categories)
+    for i, s in enumerate(chart.plots[0].series):
+        data.add_series(s.name, values if i == index else list(s.values))
+    chart.replace_data(data)
+
+
+def test_pressure_chart_threshold_series_read_back_from_xml(built):
+    _, _, path = built
+    from pptx.enum.dml import MSO_LINE_DASH_STYLE
+
+    from supply_qbr.findings import THRESHOLDS
+    from supply_qbr.verify import accent_points
+
+    chart = _shape(Presentation(path).slides[4], "Chart").chart
+    data, high, low = chart.plots[0].series
+    assert list(data.values) == pytest.approx([0.5, 1.5] + [0.5] * 9 + [-1.5])
+    assert accent_points(data) == [11]
+    assert list(high.values) == [THRESHOLDS["gscpi_high"]] * 12 == [1.0] * 12
+    assert list(low.values) == [THRESHOLDS["gscpi_low"]] * 12 == [-1.0] * 12
+    for s in (high, low):
+        assert accent_points(s) == []
+        assert s.format.line.dash_style == MSO_LINE_DASH_STYLE.DASH
+
+
+def test_moved_threshold_line_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        # Someone drags the +1.0 line down to +0.5 in Edit Data.
+        _replace_series(_shape(prs.slides[4], "Chart").chart, 1, [0.5] * 12)
+
+    _tamper(path, edit)
+    report = verify_deck(path, wh, deck)
+    errors = report.slides[4].errors
+    assert len(errors) == 12
+    assert errors[0] == "slide 5 threshold gscpi_high point 0: 0.5 != 1.0"
+    assert report.matched == report.checked - 12
+
+
+def test_deleted_threshold_series_is_caught(built):
+    wh, deck, path = built
+
+    def edit(prs):
+        from pptx.chart.data import CategoryChartData
+
+        chart = _shape(prs.slides[4], "Chart").chart
+        data = CategoryChartData()
+        data.categories = list(chart.plots[0].categories)
+        for s in list(chart.plots[0].series)[:2]:
+            data.add_series(s.name, list(s.values))
+        chart.replace_data(data)
+
+    _tamper(path, edit)
+    errors = verify_deck(path, wh, deck).slides[4].errors
+    assert "slide 5: chart has 2 series, want 3" in errors
+
+
+def test_threshold_series_need_a_line_chart():
+    from pptx import Presentation as New
+
+    from supply_qbr.content import ChartSpec
+    from supply_qbr.render import _chart
+
+    spec = ChartSpec(["Q1 2024"], [("X", "x", [1.0])], "0", 0, kind="column",
+                     thresholds=[("gscpi_high", "high")])
+    with pytest.raises(ValueError, match="line charts only"):
+        _chart(New().slides.add_slide(New().slide_layouts[6]), spec)
+    with pytest.raises(ValueError, match="unknown threshold"):
+        ChartSpec(["Q1 2024"], [], "0", 0, thresholds=[("nope", "n")])

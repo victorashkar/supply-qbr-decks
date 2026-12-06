@@ -6,6 +6,13 @@ at the first release.
 ## [Unreleased]
 
 ### Added
+- Pressure slide: a native line chart of the New York Fed GSCPI for 12
+  quarters with the reported quarter in the accent colour and the +1.0 and
+  -1.0 thresholds drawn as dashed constant chart series, a prior/current
+  quarter table with QoQ and YoY change in points, a count of quarters
+  outside the band, and notes explaining standard deviations. The verifier
+  checks every threshold point against the thresholds in findings.py. The
+  deck now has five slides.
 - Freight slide: a native line chart of the freight Transportation Services
   Index (TSIFRGHT) for 12 quarters with the reported quarter marked in the
   accent colour, a prior/current quarter table with QoQ and YoY percent, the
