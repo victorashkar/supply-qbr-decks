@@ -215,6 +215,7 @@ supply-qbr build --quarter latest           # runs dbt build, writes artifacts/s
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
 supply-qbr verify artifacts/supply-qbr-2026Q3.pptx
+mkdir -p build                                         # dbt-duckdb does not create this folder itself
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
 supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
 supply-qbr build --db build/warehouse.duckdb           # build from that file without rerunning dbt
