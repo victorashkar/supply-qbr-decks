@@ -26,7 +26,8 @@ per item, in this order.
 9. Commit example decks for several past quarters (done).
 10. Per-slide verify report with JSON output (done).
 11. Check that text fits its region and shapes stay on the slide (done).
-12. `fetch_data.py --check` to list newly released months and revisions.
+12. `fetch_data.py --check` to list newly released months and revisions
+    (done).
 13. Dockerfile that builds and verifies the decks.
 
 ## Presentation of the project

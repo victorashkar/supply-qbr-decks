@@ -93,6 +93,7 @@ flowchart LR
 | `sources.py` | The five series: URL, publisher, unit, licence |
 | `parse.py` | FRED and GSCPI CSV files to (series, month, value) rows |
 | `fetch.py` | Download with checksums; write the trimmed extract and provenance |
+| `refresh.py` | Compares a fresh download with the extract: new months, revised values, newly complete quarter |
 | `provenance.py` | Read and validate `provenance.json` (dates, row count, checksums) |
 | `dbt/models/*.sql`, `dbt/models/schema.yml` | Staging and quarterly rollup models and their schema tests |
 | `dbt/tests/generic/*.sql` | Custom tests: unique column pairs, range per series, three months per quarter |
@@ -272,7 +273,8 @@ mkdir -p build                                         # dbt-duckdb does not cre
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
 supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
 supply-qbr build --db build/warehouse.duckdb           # build from that file without rerunning dbt
-python scripts/fetch_data.py                # optional: download fresh data (needs internet)
+python scripts/fetch_data.py --check        # optional: list new months, revisions and a newly complete quarter (needs internet)
+python scripts/fetch_data.py                # optional: download fresh data and rewrite the extract (needs internet)
 python benchmarks/bench.py --runs 10
 ```
 

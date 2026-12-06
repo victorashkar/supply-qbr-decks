@@ -33,6 +33,59 @@ python scripts/fetch_data.py
 To rebuild the extract from a raw folder you already have:
 `python scripts/fetch_data.py --offline data/raw/2026-12-06`.
 
+## Checking for new data before rebuilding
+
+```
+python scripts/fetch_data.py --check
+```
+
+downloads the five files into `build/check-raw/<today>/` (never into
+`data/raw/`, so the raw folder the committed extract came from is not
+overwritten) and compares them with `data/extract/monthly.csv` from 2018-01
+onward. It does not change the extract. For each series it prints:
+
+- the latest month before and after;
+- **new months**: months in the download that the extract does not have;
+- **revised values**: months in both whose value changed, as old -> new and
+  the change;
+- months the extract has that the download no longer has, if any.
+
+Then it says which quarter is the latest one complete (all three months) for
+all five series, before and after. If that moved, for example from 2026Q3 to
+2026Q4, the line reads `2026Q4 can now be reported`: `supply-qbr build`
+with `latest` would build that quarter after the extract is refreshed. If
+any past value changed it adds a note that a deck rebuilt from the download
+can show different figures for quarters already reported, which is why the
+committed decks are tied to one retrieval date (see Revisions below).
+
+The comparison is exact (values are stored with full precision, so an
+unchanged value reads back identical). For the GSCPI the download is
+compared through its newest vintage column, the same one the extract keeps,
+so a new New York Fed release that revises earlier months shows up as
+revised values.
+
+To compare a raw folder you already have: `python scripts/fetch_data.py
+--check --offline build/check-raw/2026-12-06`. To accept the new data, run
+`python scripts/fetch_data.py` as above.
+
+Run on 2026-12-06, the day of the committed extract, the check found no new
+months and no revisions in any series; the latest complete quarter stayed
+2026Q3. The tests (`tests/test_refresh.py`) serve two hand-made downloads
+through a fake opener: one where ISRATIO gains June 2018, which completes
+2018Q2 for every series (2018Q1 -> 2018Q2), and where May 2018 new orders
+are revised from 500,000 to 502,500 (+2,500), and check that exact report.
+The lines for those two series read (synthetic numbers):
+
+```
+ISRATIO: latest month 2018-05 -> 2018-06
+  new months: 2018-06
+AMTMNO: latest month 2018-06
+  revised values: 1
+    2018-05: 500,000 -> 502,500 (+2,500)
+...
+Latest complete quarter for all series: 2018Q1 -> 2018Q2. 2018Q2 can now be reported.
+```
+
 ## Notes on each source
 
 - **GSCPI vintages.** The New York Fed CSV has one column per monthly release,

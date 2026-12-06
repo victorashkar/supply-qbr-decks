@@ -83,6 +83,31 @@ if all of them pass. In plain words they check:
   tests prove this works by loosening the rollup on purpose so it keeps a
   one-month quarter, and checking that this test then fails.
 
+## Is there new data to report?
+
+The publishers release one month at a time, weeks after the month ends, and
+often correct (revise) months they already released. Before rebuilding, an
+analyst runs `python scripts/fetch_data.py --check`. It downloads the five
+files again and compares them, month by month, with the numbers the decks
+were built from. It answers three questions:
+
+1. **Which months are new?** For example, the freight index's latest month
+   moving from September to October.
+2. **Which old numbers changed?** Each changed month is shown with its old
+   and new value. A revision matters because a deck already sent out showed
+   the old figure; if a quarter's average moves, the next deck will show a
+   different number for that same quarter, and someone will ask why.
+3. **Is a new quarter complete?** A quarter can only be reported once all
+   three of its months exist for all five indicators. The slowest indicator
+   decides: on 2026-12-06 new orders already had October, but three
+   indicators stopped at September, so the newest reportable quarter was
+   Q3 2026. When the last missing month arrives the check says, for
+   example, "2026Q4 can now be reported".
+
+The check only reports. It does not change the stored data, so the
+committed decks stay tied to the download they were built from until
+someone decides to refresh.
+
 ## How the sentences are written
 
 `src/supply_qbr/findings.py` holds a few rules with thresholds written down
