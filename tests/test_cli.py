@@ -1,4 +1,3 @@
-import json
 import shutil
 
 from supply_qbr.cli import main
@@ -9,7 +8,7 @@ def _data_dir(tmp_path):
     d = tmp_path / "data"
     d.mkdir()
     shutil.copy(FIXTURES / "synthetic_full.csv", d / "monthly.csv")
-    (d / "provenance.json").write_text(json.dumps({"retrieved": "2026-12-06"}))
+    shutil.copy(FIXTURES / "provenance.json", d / "provenance.json")
     return d
 
 

@@ -11,7 +11,7 @@ from supply_qbr.content import build_content
 from supply_qbr.render import render_deck
 from supply_qbr.verify import verify_deck
 from supply_qbr.warehouse import Warehouse
-from tests.conftest import FIXTURES
+from tests.conftest import FIXTURES, PROV
 
 
 @pytest.fixture(scope="module")
@@ -21,7 +21,7 @@ def watch_wh():
 
 @pytest.fixture()
 def built(watch_wh, tmp_path):
-    deck = build_content(watch_wh, "2024Q4", "2026-12-06")
+    deck = build_content(watch_wh, "2024Q4", PROV)
     return watch_wh, deck, render_deck(deck, tmp_path / "watch.pptx")
 
 
@@ -35,7 +35,7 @@ def _table(path):
 
 
 def test_all_four_rules_trigger_with_hand_checked_readings(watch_wh):
-    slide = _watch(build_content(watch_wh, "2024Q4", "2026-12-06"))
+    slide = _watch(build_content(watch_wh, "2024Q4", PROV))
     assert slide.headline == (
         "Watch next after Q4 2024: stock building as orders fall; inventory ratio up "
         "two quarters; freight down two quarters; supply chain pressure high"
@@ -60,7 +60,7 @@ def test_all_four_rules_trigger_with_hand_checked_readings(watch_wh):
 
 
 def test_no_rule_triggered_slide_has_no_table(full_wh, tmp_path):
-    deck = build_content(full_wh, "2024Q4", "2026-12-06")
+    deck = build_content(full_wh, "2024Q4", PROV)
     slide = _watch(deck)
     assert slide.headline == "No rule triggered in Q4 2024: nothing on the watch list this quarter"
     assert slide.table is None and slide.evidence == []
@@ -121,7 +121,7 @@ def test_deck_built_on_other_data_fails_the_threshold_retest(built, tmp_path):
 
 
 def test_table_added_to_empty_watch_list_is_caught(full_wh, tmp_path):
-    deck = build_content(full_wh, "2024Q4", "2026-12-06")
+    deck = build_content(full_wh, "2024Q4", PROV)
     path = render_deck(deck, tmp_path / "empty.pptx")
     prs = Presentation(path)
     frame = prs.slides[5].shapes.add_table(2, 2, 0, 0, 100, 100)

@@ -21,6 +21,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 from supply_qbr.content import DECK_SERIES, build_content
+from supply_qbr.provenance import Provenance, load_provenance
 from supply_qbr.render import render_deck
 from supply_qbr.template import CONTENT_LAYOUT
 from supply_qbr.verify import verify_deck
@@ -29,14 +30,14 @@ from supply_qbr.warehouse import Warehouse
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def run_once(data: Path, quarter: str, retrieved: str, out: Path) -> tuple[dict, object, str]:
+def run_once(data: Path, quarter: str, provenance: Provenance, out: Path) -> tuple[dict, object, str]:
     t = {}
     t0 = time.perf_counter()
     wh = Warehouse(data / "monthly.csv")
     t["load_s"] = time.perf_counter() - t0
     q = wh.latest_complete_quarter(DECK_SERIES) if quarter == "latest" else quarter
     t0 = time.perf_counter()
-    deck = build_content(wh, q, retrieved)
+    deck = build_content(wh, q, provenance)
     t["content_s"] = time.perf_counter() - t0
     t0 = time.perf_counter()
     path = render_deck(deck, out / f"bench-{q}.pptx")
@@ -55,12 +56,13 @@ def main() -> None:
     ap.add_argument("--data", type=Path, default=ROOT / "data" / "extract")
     ap.add_argument("--json", type=Path)
     args = ap.parse_args()
-    retrieved = json.loads((args.data / "provenance.json").read_text())["retrieved"]
+    provenance = load_provenance(args.data / "provenance.json")
+    retrieved = provenance.retrieved
 
     timings = []
     with tempfile.TemporaryDirectory() as tmp:
         for _ in range(args.runs):
-            t, report, path = run_once(args.data, args.quarter, retrieved, Path(tmp))
+            t, report, path = run_once(args.data, args.quarter, provenance, Path(tmp))
             timings.append(t)
         prs = Presentation(path)
         slides = list(prs.slides)

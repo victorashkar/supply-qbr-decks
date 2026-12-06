@@ -7,21 +7,20 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
 from pptx import Presentation
 
 from .content import DECK_SERIES, build_content
+from .provenance import Provenance, ProvenanceError, load_provenance
 from .render import render_deck
 from .verify import verify_deck
 from .warehouse import IncompleteQuarterError, Warehouse
 
 
-def _load(data_dir: Path) -> tuple[Warehouse, str]:
-    provenance = json.loads((data_dir / "provenance.json").read_text())
-    return Warehouse(data_dir / "monthly.csv"), provenance["retrieved"]
+def _load(data_dir: Path) -> tuple[Warehouse, Provenance]:
+    return Warehouse(data_dir / "monthly.csv"), load_provenance(data_dir / "provenance.json")
 
 
 def deck_path(out_dir: Path, quarter: str) -> Path:
@@ -29,9 +28,9 @@ def deck_path(out_dir: Path, quarter: str) -> Path:
 
 
 def cmd_build(args) -> int:
-    wh, retrieved = _load(args.data)
+    wh, provenance = _load(args.data)
     quarter = wh.latest_complete_quarter(DECK_SERIES) if args.quarter == "latest" else args.quarter
-    deck = build_content(wh, quarter, retrieved)
+    deck = build_content(wh, quarter, provenance)
     path = render_deck(deck, deck_path(args.out, quarter))
     report = verify_deck(path, wh, deck)
     print(f"built {path} ({len(deck.slides)} slides)")
@@ -42,9 +41,9 @@ def cmd_build(args) -> int:
 
 
 def cmd_verify(args) -> int:
-    wh, retrieved = _load(args.data)
+    wh, provenance = _load(args.data)
     quarter = Presentation(args.deck).core_properties.subject
-    deck = build_content(wh, quarter, retrieved)
+    deck = build_content(wh, quarter, provenance)
     report = verify_deck(args.deck, wh, deck)
     for s in report.slides:
         print(f"slide {s.index} {s.key}: {s.matched} of {s.checked} figures ({s.chart_points} chart points)")
@@ -70,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         return args.func(args)
-    except IncompleteQuarterError as exc:
+    except (IncompleteQuarterError, ProvenanceError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

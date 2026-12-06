@@ -5,6 +5,7 @@ import pytest
 from pptx import Presentation
 from pptx.util import Inches
 
+from tests.conftest import PROV
 from supply_qbr.content import build_content
 from supply_qbr.render import render_deck
 from supply_qbr.verify import number_tokens, verify_deck
@@ -18,7 +19,7 @@ PNG_1PX = bytes.fromhex(
 
 @pytest.fixture()
 def built(full_wh, tmp_path):
-    deck = build_content(full_wh, "2024Q4", "2026-12-06")
+    deck = build_content(full_wh, "2024Q4", PROV)
     path = render_deck(deck, tmp_path / "deck.pptx")
     return full_wh, deck, path
 

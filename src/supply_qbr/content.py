@@ -24,6 +24,7 @@ from .findings import (
     trigger_text,
     watch_items,
 )
+from .provenance import Provenance
 from .sources import SERIES
 from .warehouse import QuarterRow, Warehouse, quarter_label, shift_quarter
 
@@ -104,6 +105,7 @@ class DeckContent:
     quarter: str
     retrieved: str
     slides: list[SlideContent]
+    provenance: Provenance | None = None
 
 
 def level_text(series_id: str, value: float) -> str:
@@ -514,7 +516,9 @@ def watch_slide(
     )
 
 
-def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
+def build_content(wh: Warehouse, quarter: str, provenance: Provenance) -> DeckContent:
+    provenance.require(DECK_SERIES)
+    retrieved = provenance.retrieved
     hist = {sid: wh.history(sid, quarter, CHART_QUARTERS) for sid in DECK_SERIES}
     findings = all_findings(hist)
     orders = next(f for f in findings if f.rule.startswith("orders_"))
@@ -528,4 +532,4 @@ def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
         pressure_slide(quarter, hist, pressure, retrieved),
         watch_slide(quarter, watch_items(hist), retrieved),
     ]
-    return DeckContent(quarter, retrieved, slides)
+    return DeckContent(quarter, retrieved, slides, provenance)
