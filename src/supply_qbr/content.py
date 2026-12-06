@@ -283,13 +283,77 @@ def inventory_slide(
     )
 
 
+def freight_slide(
+    quarter: str, hist: dict[str, list[QuarterRow]], freight: Finding, retrieved: str
+) -> SlideContent:
+    """Freight Transportation Services Index: 12 quarters as a line, index 2000 = 100."""
+    sid = "TSIFRGHT"
+    rows = hist[sid]
+    chart = ChartSpec(
+        categories=[quarter_label(r.quarter) for r in rows],
+        series=[(sid, "Freight index, 2000 = 100 (quarter average)",
+                 [r.avg_value for r in rows])],
+        number_format="0.0",
+        highlight_index=len(rows) - 1,
+    )
+    last = rows[-1]
+    prev_q, prev_y = shift_quarter(quarter, -1), shift_quarter(quarter, -4)
+    table = TableSpec(
+        ["Freight index", quarter_label(prev_q), quarter_label(quarter), "QoQ", "YoY"],
+        [[
+            "For-hire freight (TSI)",
+            fmt.index(last.prev_q_value) if last.prev_q_value is not None else "n/a",
+            fmt.index(last.avg_value),
+            change_text(sid, last.qoq_pct, last.qoq_diff),
+            change_text(sid, last.yoy_pct, last.yoy_diff),
+        ]],
+    )
+    bullets = [
+        "The index measures the volume of freight moved by for-hire trucking, rail, "
+        "pipeline, inland water and air, seasonally adjusted: goods physically "
+        "moving, not just ordered.",
+    ]
+    figures = list(freight.figures)
+    if last.prev_y_value is not None:
+        year_ago = fmt.index(last.prev_y_value)
+        bullets.append(
+            f"A year earlier, in {quarter_label(prev_y)}, the index averaged {year_ago}."
+        )
+        figures.append(year_ago)
+    notes = (
+        f"Finding: {freight.sentence}\n"
+        f"Chart: quarter average of the monthly freight index for the last {len(rows)} "
+        f"quarters; the marker in the accent colour is {quarter_label(quarter)}.\n"
+        "Table: QoQ is (this quarter's average - last quarter's) / last quarter's; YoY "
+        "compares with the same quarter a year earlier.\n"
+        "The 1 percent threshold for 'rose' or 'fell' is in findings.py; a smaller "
+        "move is 'roughly flat'.\n"
+        "Read with the demand slide: orders show what was bought, freight shows "
+        "whether goods are moving.\n" + _calc_note([sid])
+    )
+    return SlideContent(
+        key="freight",
+        section=f"Freight | {quarter_label(quarter)}",
+        headline=freight.sentence,
+        source=_source_line([sid], retrieved),
+        notes=notes,
+        series_ids=[sid],
+        bullets=bullets,
+        chart=chart,
+        table=table,
+        figures=figures + [retrieved],
+    )
+
+
 def build_content(wh: Warehouse, quarter: str, retrieved: str) -> DeckContent:
     hist = {sid: wh.history(sid, quarter, CHART_QUARTERS) for sid in DECK_SERIES}
     findings = all_findings(hist)
     orders = next(f for f in findings if f.rule.startswith("orders_"))
+    freight = next(f for f in findings if f.rule.startswith("freight_"))
     slides = [
         summary_slide(quarter, hist, findings, retrieved),
         demand_slide(quarter, hist, orders, retrieved),
         inventory_slide(quarter, hist, retrieved),
+        freight_slide(quarter, hist, freight, retrieved),
     ]
     return DeckContent(quarter, retrieved, slides)
