@@ -1,12 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="477" height="212" font-family="Menlo, Consolas, monospace" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" width="477" height="232" font-family="Menlo, Consolas, monospace" font-size="14">
 <rect width="100%" height="100%" rx="6" fill="#1f2937"/>
 <text x="16" y="31" fill="#8bd5ca" xml:space="preserve">$ supply-qbr build --quarter latest --out build/decks</text>
-<text x="16" y="51" fill="#e5e7eb" xml:space="preserve">built build/decks/supply-qbr-2026Q3.pptx (3 slides)</text>
-<text x="16" y="71" fill="#e5e7eb" xml:space="preserve">verify: 77 of 77 figures match</text>
+<text x="16" y="51" fill="#e5e7eb" xml:space="preserve">built build/decks/supply-qbr-2026Q3.pptx (4 slides)</text>
+<text x="16" y="71" fill="#e5e7eb" xml:space="preserve">verify: 96 of 96 figures match</text>
 <text x="16" y="91" fill="#e5e7eb" xml:space="preserve"></text>
 <text x="16" y="111" fill="#8bd5ca" xml:space="preserve">$ supply-qbr verify artifacts/supply-qbr-2026Q3.pptx</text>
 <text x="16" y="131" fill="#e5e7eb" xml:space="preserve">slide 1 summary: 23 of 23 figures (0 chart points)</text>
 <text x="16" y="151" fill="#e5e7eb" xml:space="preserve">slide 2 demand: 19 of 19 figures (12 chart points)</text>
 <text x="16" y="171" fill="#e5e7eb" xml:space="preserve">slide 3 inventory: 35 of 35 figures (24 chart points)</text>
-<text x="16" y="191" fill="#e5e7eb" xml:space="preserve">verify: 77 of 77 figures match</text>
+<text x="16" y="191" fill="#e5e7eb" xml:space="preserve">slide 4 freight: 19 of 19 figures (12 chart points)</text>
+<text x="16" y="211" fill="#e5e7eb" xml:space="preserve">verify: 96 of 96 figures match</text>
 </svg>
