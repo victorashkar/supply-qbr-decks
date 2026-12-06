@@ -23,7 +23,7 @@ per item, in this order.
 7. Byte-identical rebuilds of the same quarter (done).
 8. Fetch quarterly history in one query per series; report the timing
    change from the benchmark (done).
-9. Commit example decks for several past quarters.
+9. Commit example decks for several past quarters (done).
 10. Per-slide verify report with JSON output.
 11. Check that text fits its region and shapes stay on the slide.
 12. `fetch_data.py --check` to list newly released months and revisions.
