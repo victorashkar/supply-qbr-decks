@@ -248,6 +248,47 @@ kept as a record; the layout of that file is described in
 `docs/verify-report.schema.json`. Every push runs this for the four example
 decks and keeps the four reports with the CI run.
 
+## Will the words fit on the slide?
+
+A correct number can still make a bad slide. PowerPoint does not complain
+when a headline is too long for its box: the text simply runs out of the
+box and over the chart below it. Because the headlines are written by rules,
+a quarter where several things happen at once produces a longer sentence,
+so the verifier also checks the layout of every slide:
+
+- every box (headline, section label, chart, table, text, source line, and
+  the "public data" label on the master) lies fully on the 13.33 x 7.5 inch
+  slide;
+- no two boxes overlap. A table is measured at the height it will grow to
+  once long cells wrap onto a second line, since PowerPoint makes the row
+  taller rather than cutting the text off;
+- the text in each box fits it at its font size.
+
+"Fits" is estimated with arithmetic anyone can redo, not by drawing the
+slide. One character is counted as half the font size wide, one line as
+1.2 times the font size tall, and the box loses 0.1 inch of margin on the
+left and right and 0.05 inch at the top and bottom. The headline box is
+12.33 inches wide and 1.0 inch tall and the headline is 26 point, so:
+
+- usable width 12.13 inches = 873 points, one character 13 points, so 67
+  characters per line;
+- usable height 0.9 inch = 64.8 points, one line 31.2 points, so 2 lines;
+- a character budget of 2 x 67 = 134 characters, a little less in practice
+  because words are not split at the end of a line.
+
+The longest headline in the four example decks is 130 characters (the
+pressure slide of Q3 2025), so it fits. The check found one real problem:
+when all four watch rules trigger, the watch-list headline that named each
+rule was 143 characters long, three lines in a two-line box. That headline
+now gives the count instead ("4 of 4 watch rules triggered") whenever the
+names would not fit; the table below it still names every rule. A test
+builds a deck with a deliberately long headline and checks that verify
+fails on that slide while every figure still matches.
+
+The estimate is an approximation of Calibri, not PowerPoint's own text
+layout: a line of wide capital letters could need more room than it allows,
+and a line of narrow letters less.
+
 ## Same data in, same file out
 
 Building the same quarter twice from the same downloaded data gives exactly

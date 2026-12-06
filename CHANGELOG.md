@@ -6,6 +6,10 @@ at the first release.
 ## [Unreleased]
 
 ### Changed
+- When the names of the triggered watch rules do not fit the headline box,
+  the watch-list headline gives the count ("4 of 4 watch rules triggered")
+  instead. Only all four do not fit: 143 characters, three lines in a
+  two-line box; any three are 110 to 116 characters and are still named.
 - Each series' 12-quarter chart history is read with one range query
   instead of one query per quarter (60 queries to 5 for slide content, 109
   to 10 for verification). A missing or incomplete quarter anywhere in the
@@ -14,6 +18,12 @@ at the first release.
   18.1 ms; the deck bytes are unchanged.
 
 ### Added
+- `supply-qbr verify` checks the layout of every slide: each shape and the
+  master's data label lie on the slide, no two overlap (tables taken at the
+  height their wrapped cells grow to), and each text box's text fits it,
+  estimated from font size and box size (the headline box holds 134
+  characters at 26 pt). The four committed decks pass; a deck with a
+  228-character headline fails.
 - `supply-qbr verify DECK --json report.json` writes a per-slide report:
   text figures, table cells and chart points checked, how many matched, the
   percent matched and the errors, with deck totals (schema in
