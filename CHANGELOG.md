@@ -10,6 +10,13 @@ makes a release; until then 0.1.0 is the version in `pyproject.toml`.
 
 ## [Unreleased]
 ### Changed
+- The README ends with "What I learned" (python-pptx chart XML, the slide
+  master, why the saved deck is verified against the data, and percent
+  versus points for the GSCPI, which crosses zero) and "Next steps", each
+  point naming the file or test it refers to. `tests/test_learned.py` fails
+  if a named file, function or test does not exist, and redoes the two GSCPI
+  examples (+1,065.5% and -3,636.7% as percent, -1.21 and +1.21 points on
+  the decks) by hand from `monthly.csv`. ([#39])
 - The README starts with a CI status badge for `.github/workflows/ci.yml`
   on the main branch, linking to that workflow's runs on main;
   `tests/test_ci_badge.py` checks the badge URL, branch, workflow file and
@@ -155,6 +162,7 @@ commit e392319).
 
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...HEAD
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#39]: https://github.com/victorashkar/supply-qbr-decks/pull/39
 [#38]: https://github.com/victorashkar/supply-qbr-decks/pull/38
 [#37]: https://github.com/victorashkar/supply-qbr-decks/pull/37
 [#36]: https://github.com/victorashkar/supply-qbr-decks/pull/36

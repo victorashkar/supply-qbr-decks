@@ -37,5 +37,5 @@ per item, in this order.
 16. Updated architecture diagram (done).
 17. CHANGELOG.md with version headings (done).
 18. CI badge in the README.
-19. "What I learned" and "Next steps" sections.
+19. "What I learned" and "Next steps" sections (done).
 20. v1.0.0 release.
