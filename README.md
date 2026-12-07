@@ -78,6 +78,8 @@ values the data gives for that slide.
    1 percent, otherwise "roughly flat". Four watch rules (stock building while
    orders fall, inventory ratio up two quarters, freight down two quarters,
    GSCPI above +1.0) fill the watch list with the readings that tripped them.
+   `supply-qbr study` measures what those cutoffs do on every quarter of
+   the extract (see [Why these thresholds](#why-these-thresholds)).
 4. **Content, then rendering**: slide content (headline, table cells, chart
    series, notes, the list of figures each slide may show) is computed first,
    then drawn with python-pptx on one slide master.
@@ -139,6 +141,8 @@ flowchart LR
     T -.->|"checks"| D
     D -->|"warehouse.py<br/>one range query per series"| W["12-quarter history"]
     W --> E["findings.py<br/>threshold rules, watch list"]
+    D -->|"all quarters"| ST["study.py: supply-qbr study<br/>docs/threshold-study.md"]
+    E -.->|"same rules and cutoffs"| ST
     subgraph content ["content.py build_content: seven slide builders"]
         S1["1 summary_slide"]
         S2["2 demand_slide"]
@@ -188,13 +192,14 @@ deck and writes the per-slide counts. The `Dockerfile` runs the same
 | `src/supply_qbr/warehouse.py` | Reads the dbt-built DuckDB file, one query per series for a chart's history; refuses gaps and incomplete quarters |
 | `src/supply_qbr/fmt.py` | The only place numbers are rounded and formatted for slides |
 | `src/supply_qbr/findings.py` | Rules and thresholds that produce the sentences and the watch list |
+| `src/supply_qbr/study.py` | Threshold study: what the cutoffs in `findings.py` do on every quarter of the extract (`docs/threshold-study.md`) |
 | `src/supply_qbr/content.py` | What each slide says and shows, as plain data: `summary_slide`, `demand_slide`, `inventory_slide`, `freight_slide`, `pressure_slide`, `watch_slide`, `method_slide`, joined by `build_content` |
 | `src/supply_qbr/template.py` | The 16:9 slide master, layout and fixed regions |
 | `src/supply_qbr/render.py` | Draws content as native charts, tables, text and notes |
 | `src/supply_qbr/repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
 | `src/supply_qbr/layout.py` | Character budgets from font and box size; shapes on the slide and not overlapping |
 | `src/supply_qbr/verify.py` | Reopens a saved deck and checks it against the data and the layout; writes the JSON report |
-| `src/supply_qbr/cli.py` | `supply-qbr build`, `build-all`, `verify` (with `--json`) and `dbt-report` |
+| `src/supply_qbr/cli.py` | `supply-qbr build`, `build-all`, `verify` (with `--json`), `dbt-report` and `study` |
 | `docs/verify-report.schema.json` | JSON Schema of the file `supply-qbr verify --json` writes |
 | `scripts/fetch_data.py` | Command-line wrapper for `fetch.py` and, with `--check`, `refresh.py` |
 | `scripts/render_slides.py` | Draws the latest committed deck as PNG and GIF with headless LibreOffice |
@@ -313,6 +318,59 @@ The method and sources slide lists the five series with their publishers,
 units and licences, the retrieval date 2026-12-06 and the GSCPI vintage
 2026-12-01, and states the extract as 528 rows from 2018-01-01.
 
+## Why these thresholds
+
+The findings rules call a quarter-over-quarter move "flat" below a fixed
+cutoff: 0.01 months of sales for the inventories-to-sales ratio, 1 percent
+for new orders and the freight index; the GSCPI is "high" above +1.0. The
+study below checks those cutoffs against every complete quarter in the
+committed extract (34 quarters with a change, Q2 2018 to Q3 2026). It is
+reproducible with one command, and its output is committed as
+[docs/threshold-study.md](docs/threshold-study.md);
+`tests/test_study.py` regenerates it and fails if it differs.
+
+```
+supply-qbr study --out docs/threshold-study.md
+```
+
+For each series it reports the quartiles of the absolute quarterly change,
+the up, flat and down counts at four candidate cutoffs, how often a move is
+followed by a move the same way the next quarter (against what chance
+would give with the same up, flat and down counts), and how many quarters
+each watch rule fires on at half, the chosen and twice the cutoffs, using
+the same rule functions the deck uses. What it shows:
+
+- **Inventories-to-sales ratio, 0.01.** The ratio is published to two
+  decimals, so a quarter average moves in steps of 0.01 / 3; 0.01 is three
+  such steps, not a single one-month tick. The median absolute change is
+  0.017 and the cutoff calls 11 of 34 quarters flat. At 0.01, 11 of 23
+  moves were followed by a move the same way (48%, against 35% by chance).
+- **New orders, 1 percent.** The cutoff sits at the 25th percentile of the
+  absolute change (0.95%), so about the quietest quarter in four is flat
+  (9 of 34). Moves carry on: 15 of 24 (62%, against 42% by chance).
+- **Freight index, 1 percent.** The cutoff is the median absolute change
+  (0.99%), so 18 of 34 quarters are flat. Freight moves do not carry on in
+  this extract: 3 of 15 (20%) were followed by a move the same way,
+  against 24% by chance, and at 0.5% it is 7 of 23 (30%) against 36%. So
+  "freight down two quarters" fires only on Q1 and Q2 2020, and the
+  freight sentence should be read as one quarter's move, not a trend.
+- **GSCPI, +1.0.** The New York Fed scales the index to mean 0 and
+  standard deviation 1 over its whole history (the newest vintage column
+  in the raw download, September 1997 to November 2026, has mean 0.00 and
+  standard deviation 1.00), so +1.0 is one standard deviation. The extract is not a
+  typical stretch: its quarter averages have mean 0.81 and standard
+  deviation 1.32, and 13 of 35 quarters are above +1.0 (Q1 2020 to Q4 2022
+  except Q4 2020, plus Q2 and Q3 2026). The deck uses the published scale,
+  so "high" means high against 1997 onward, not against 2018 onward.
+- **Watch rules.** At the chosen cutoffs, over 34 quarters: stock building
+  as orders fall 4, inventory ratio up two quarters 9, freight down two
+  quarters 2, supply chain pressure high 13. Halving every cutoff gives
+  6, 12, 3 and 15; doubling gives 1, 5, 0 and 6.
+
+The cutoffs were kept as they were: the study describes them, it does not
+fit them. 34 quarters with one pandemic in them is a small sample, and the
+persistence shares are counts, not significance tests.
+
 ## Example decks for four quarters
 
 `artifacts/` holds decks for four quarters, all written by
@@ -392,7 +450,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 231 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 275 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -402,6 +460,7 @@ mkdir -p build                                         # dbt-duckdb does not cre
 dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: writes build/warehouse.duckdb
 supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
 supply-qbr build --db build/warehouse.duckdb           # build from that file without rerunning dbt
+supply-qbr study --out docs/threshold-study.md         # rerun the threshold study (runs dbt build first)
 python scripts/fetch_data.py --check        # optional: list new months, revisions and a newly complete quarter (needs internet)
 python scripts/fetch_data.py                # optional: download fresh data and rewrite the extract (needs internet)
 python benchmarks/bench.py --runs 10
@@ -511,6 +570,11 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
   retrieval date in `data/extract/provenance.json`, not later revisions.
 - The findings rules describe what moved; they do not forecast and do not
   explain causes.
+- The cutoffs are fixed by hand. `supply-qbr study` shows what they do on
+  34 quarters from 2018 (one pandemic included) but does not test them on
+  the longer history in the raw downloads, and for freight it shows that
+  a move at the 1 percent cutoff is not followed by another the same way
+  more often than chance.
 - The slide images are LibreOffice's drawing, not PowerPoint's. Calibri is
   replaced by Carlito, which has the same letter widths, so lines break in
   the same places, but chart styling can differ in detail. The images are

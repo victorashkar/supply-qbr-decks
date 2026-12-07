@@ -43,7 +43,7 @@ def test_build_content_has_seven_slide_builders():
 def test_every_module_in_src_is_in_the_table():
     rows = "\n".join(_module_table())
     modules = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "src").rglob("*.py"))
-    assert len(modules) == 18
+    assert len(modules) == 19
     missing = [m for m in modules if f"`{m}`" not in rows]
     assert missing == []
 
