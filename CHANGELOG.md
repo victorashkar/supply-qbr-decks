@@ -6,6 +6,12 @@ at the first release.
 ## [Unreleased]
 
 ### Changed
+- The README architecture diagram now shows the three dbt models and their
+  tests, the seven slide builders, the verify JSON report and the Docker
+  image, and the module table lists every file in `src/` (18), the dbt
+  models and the scripts; `tests/test_docs.py` fails if a module or slide
+  builder is missing. `docs/HOW_IT_WORKS.md` gains a step-by-step walk
+  through the same path.
 - When the names of the triggered watch rules do not fit the headline box,
   the watch-list headline gives the count ("4 of 4 watch rules triggered")
   instead. Only all four do not fit: 143 characters, three lines in a

@@ -10,6 +10,54 @@ than they need, is freight moving, and how stressed are global supply
 chains?" These are the four things a supply chain or operations leader asks
 at a quarterly business review.
 
+## The whole path, step by step
+
+One command, `supply-qbr build --quarter latest`, runs steps 2 to 6. Each
+step hands the next one a file or a table, so any step can be checked on
+its own.
+
+1. **Download (only when refreshing).** `scripts/fetch_data.py` downloads
+   the five series, keeps the original files with a fingerprint (SHA-256
+   checksum) of each, and writes the small monthly table that is committed,
+   `data/extract/monthly.csv`, with a record of when and where it came from,
+   `data/extract/provenance.json`. Everything after this works offline.
+2. **Turn months into quarters (dbt).** Three SQL files run in order and
+   write one database file, `build/warehouse.duckdb`:
+   - `stg_monthly` reads the monthly table as it is, one row per indicator
+     and month;
+   - `quarterly` averages each quarter and works out the change on the
+     previous quarter and on the same quarter a year earlier, for complete
+     quarters only;
+   - `quarter_coverage` counts how many months each quarter has, so the tool
+     can say "Q4 has only 2 of 3 months" instead of reporting half a quarter.
+
+   Then 26 tests run on those tables (described below). If one fails, no
+   deck is made.
+3. **Read 12 quarters per indicator and apply the rules.** The deck builder
+   reads each indicator's last 12 quarters from the database and the
+   threshold rules (`findings.py`) turn them into sentences and the watch
+   list.
+4. **Decide what each slide says.** Seven slide builders, one per slide,
+   each produce the slide's headline, table, chart numbers, notes and the
+   list of numbers the slide is allowed to show: `summary_slide`,
+   `demand_slide`, `inventory_slide`, `freight_slide`, `pressure_slide`,
+   `watch_slide` and `method_slide` (the last one from the download record,
+   not the database).
+5. **Draw the deck.** The content is drawn on the one slide master as
+   native PowerPoint charts and tables, and the saved file has its internal
+   dates pinned so the same data always gives the same file.
+6. **Check the saved deck.** The file is opened again and every number is
+   compared with the database, the rules and the download record, and every
+   box is checked to sit on the slide and hold its text. The result is one
+   line, "verify: 167 of 167 figures match" for the latest deck. With
+   `supply-qbr verify DECK --json report.json` the same check also writes a
+   report file with the counts for each slide and any mismatch; its layout
+   is described in `docs/verify-report.schema.json`.
+
+Steps 2 to 6 run inside a Docker container (see "One command on a new
+computer" below), which needs nothing installed except Docker. The README's
+Architecture section draws this path as a diagram and lists every file.
+
 ## The five indicators
 
 | Indicator | Plain meaning | Unit | Why it matters |
