@@ -1,21 +1,23 @@
 """The quarter comparison: cells checked by hand against monthly.csv, the
-committed report must be what the code gives, and the
+committed report and the README table must be what the code gives, and the
 watch rules in the table must be the ones the committed decks list."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 from pptx import Presentation
 
 from supply_qbr.cli import COMPARE_COMMAND, EXAMPLE_QUARTERS, main, resolve_quarters
-from supply_qbr.compare import cell, compare, report_markdown
+from supply_qbr.compare import cell, compare, report_markdown, table_markdown
 from supply_qbr.content import NO_RULE
 from supply_qbr.warehouse import QuarterRow, Warehouse
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data" / "extract" / "monthly.csv"
 REPORT = ROOT / "docs" / "quarter-comparison.md"
+README = ROOT / "README.md"
 ARTIFACTS = ROOT / "artifacts"
 
 
@@ -81,6 +83,15 @@ def test_rules_match_the_committed_decks(columns):
 
 def test_committed_report_matches_the_code(columns):
     assert REPORT.read_text(encoding="utf-8") == report_markdown(columns, COMPARE_COMMAND)
+
+
+def test_readme_shows_the_same_table(columns):
+    text = README.read_text(encoding="utf-8")
+    m = re.search(r"<!-- quarter-comparison:start -->\n(.*?)\n<!-- quarter-comparison:end -->", text, re.S)
+    assert m, "README needs the generated table between the quarter-comparison markers"
+    assert m.group(1) == table_markdown(columns)
+    # It sits before the build mechanics, so a reader sees the results first.
+    assert text.index("<!-- quarter-comparison:start -->") < text.index("## Problem")
 
 
 def test_cli_writes_the_report(tmp_path, capsys):
