@@ -36,6 +36,6 @@ per item, in this order.
 15. Results measured on the real data for the full seven-slide deck (done).
 16. Updated architecture diagram (done).
 17. CHANGELOG.md with version headings (done).
-18. CI badge in the README.
+18. CI badge in the README (done).
 19. "What I learned" and "Next steps" sections (done).
-20. v1.0.0 release.
+20. v1.0.0 release (done; notes in `docs/releases/v1.0.0.md`).

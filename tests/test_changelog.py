@@ -1,5 +1,6 @@
-"""CHANGELOG.md keeps the Keep a Changelog layout, its released version matches
-the package, and every merged pull request has a line under Unreleased."""
+"""CHANGELOG.md keeps the Keep a Changelog layout, its latest version matches
+the package, and every merged pull request has a line under Unreleased or a
+version made from pull requests (1.0.0 onwards; 0.1.0 is the foundation)."""
 from __future__ import annotations
 
 import re
@@ -41,6 +42,23 @@ def _unreleased() -> str:
     return body
 
 
+def _version(number: str) -> str:
+    for heading, body in _sections():
+        if heading.startswith(f"## [{number}] - "):
+            return body
+    raise AssertionError(f"no {number} heading")
+
+
+def _entries(body: str) -> list[str]:
+    """Bullets under '### ' subsections; a version's summary above them is free text."""
+    return _bullets("".join(re.split(r"^(### .*)$", body, flags=re.M)[1:]))
+
+
+def _from_pull_requests() -> str:
+    """Unreleased plus every version after the 0.1.0 foundation."""
+    return "".join(body for heading, body in _sections() if "[0.1.0]" not in heading)
+
+
 def _pr_numbers(text: str) -> set[int]:
     """Pull request numbers cited in entries (not the link definitions)."""
     return {int(n) for n in re.findall(r"\[#(\d+)\](?!:)", text)}
@@ -67,6 +85,7 @@ def test_foundation_heading_matches_package_version():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     version = re.search(r'^version = "([^"]+)"$', pyproject, flags=re.M).group(1)
     assert "## [0.1.0] - 2026-12-06" in TEXT
+    assert "## [1.0.0] - 2026-12-06" in TEXT
     latest = VERSION_HEADING.match(_sections()[1][0])
     assert ".".join(latest.groups()[:3]) == version
     assert supply_qbr.__version__ == version
@@ -77,27 +96,43 @@ def test_subsections_use_keep_a_changelog_kinds():
     assert kinds and set(kinds) <= KINDS
 
 
-def test_every_unreleased_entry_ends_with_its_pull_request():
-    entries = _bullets(_unreleased())
+def test_every_entry_after_the_foundation_ends_with_its_pull_request():
+    entries = _entries(_from_pull_requests())
     assert entries
     for entry in entries:
         assert re.search(r"\(\[#\d+\](, \[#\d+\])*\)$", entry), entry
 
 
 def test_foundation_has_no_pull_request_entries():
-    released = "".join(body for _, body in _sections()[1:])
-    assert _pr_numbers(released) == set()
+    assert _pr_numbers(_version("0.1.0")) == set()
+
+
+def test_release_1_0_0_holds_every_pull_request_up_to_the_release():
+    # Unreleased was emptied into 1.0.0; the release pull request is #40.
+    assert _entries(_unreleased()) == []
+    assert _pr_numbers(_version("1.0.0")) == set(range(FIRST_PR, 41))
+
+
+def test_release_1_0_0_summary_matches_the_verified_decks():
+    # The four committed decks check 167 + 170 + 167 + 167 = 671 figures.
+    body = re.sub(r"\s+", " ", _version("1.0.0").split("### ")[0])
+    for deck, n in [("Q4 2021", 167), ("Q2 2023", 170), ("Q3 2025", 167), ("Q3 2026", 167)]:
+        assert f"{deck} {n} of {n}" in body
+    assert 167 + 170 + 167 + 167 == 671
+    assert "(671 of 671, 100.0 percent)" in body
+    assert "26 of 26 dbt tests passed" in body
+    assert "4 of 4 decks verified" in body
 
 
 def test_pull_requests_listed_without_gaps():
-    numbers = _pr_numbers(_unreleased())
+    numbers = _pr_numbers(_from_pull_requests())
     assert min(numbers) == FIRST_PR
     assert numbers == set(range(FIRST_PR, max(numbers) + 1))
 
 
 def test_every_reference_link_is_defined():
     defined = dict(re.findall(r"^\[([^\]]+)\]: (\S+)$", TEXT, flags=re.M))
-    for n in _pr_numbers(_unreleased()):
+    for n in _pr_numbers(_from_pull_requests()):
         assert defined[f"#{n}"] == f"{REPO}/pull/{n}"
     for heading, _ in _sections():
         label = heading[3:].split("]")[0].lstrip("[")
@@ -116,7 +151,7 @@ def test_every_merged_pull_request_in_git_history_has_a_line():
     merged = {int(n) for n in re.findall(r"^Merge pull request #(\d+) ", log, flags=re.M)}
     if not merged:
         pytest.skip("no merge commits in this checkout")
-    assert merged <= _pr_numbers(_unreleased())
+    assert merged <= _pr_numbers(_from_pull_requests())
 
 
 def test_readme_links_the_changelog():

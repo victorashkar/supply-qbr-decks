@@ -480,3 +480,21 @@ supply chain pressure slide, the quarter names along the bottom of the
 chart sit on the zero line, in the middle of the chart, because the index
 goes below zero. They are still readable but cross the line where it dips
 below zero.
+
+## What "version 1.0.0" means
+
+Software projects number their releases so a reader knows which version
+they are looking at. This project used 0.1.0 while the deck was being
+built slide by slide. Version 1.0.0 (2026-12-06) marks the point where the
+deck has all seven slides, the quarterly numbers come from the dbt project
+with its 26 data checks, and every figure on the four example decks is
+checked against the data: 671 of 671 match.
+
+Before the version number changed, all four decks were rebuilt from the
+committed data and compared with the ones in `artifacts/`; each came out
+the same file, byte for byte. The release notes in
+`docs/releases/v1.0.0.md` record each deck's fingerprint (SHA-256), and a
+test recomputes those fingerprints and reruns the checker, so the notes
+cannot quietly disagree with the decks. `CHANGELOG.md` lists, under 1.0.0,
+every change that went into the release.
+

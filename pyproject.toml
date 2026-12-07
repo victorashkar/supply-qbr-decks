@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "supply-qbr-decks"
-version = "0.1.0"
+version = "1.0.0"
 description = "Quarterly business review PowerPoint decks built from public US supply-chain indicators, with every figure checked against the data."
 requires-python = ">=3.10"
 dependencies = [

@@ -5,11 +5,41 @@ All notable changes to this project are listed here. The format follows
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Each pull request adds its line under Unreleased, newest first, ending with
-the pull request number. A new version heading starts only when the project
-makes a release; until then 0.1.0 is the version in `pyproject.toml`.
+the pull request number. At a release those lines move under a new version
+heading, which must match the version in `pyproject.toml`.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-06
+
+The seven-slide deck, built from a dbt-duckdb rollup and checked against
+the data after it is saved. In this release:
+
+- Seven slides on one master: executive summary, demand, inventory,
+  freight, supply chain pressure, risks and watch list, method and sources.
+- Example decks for four quarters in `artifacts/`: Q4 2021, Q2 2023,
+  Q3 2025 and Q3 2026 (the latest complete quarter in the extract).
+- `supply-qbr build`, `build-all`, `verify` (with a JSON report) and
+  `dbt-report`; `scripts/fetch_data.py --check`; a Dockerfile; slide
+  images from headless LibreOffice.
+
+Measured for this release on the committed extract (data retrieved
+2026-12-06), Python 3.12 on an Apple Silicon laptop:
+
+- `dbt build`: 3 of 3 models built, 26 of 26 dbt tests passed.
+- `supply-qbr build-all`: 4 of 4 decks verified. Each rebuilt deck is
+  byte-identical to the committed one.
+- Figures verified on the committed decks: Q4 2021 167 of 167, Q2 2023
+  170 of 170, Q3 2025 167 of 167, Q3 2026 167 of 167 (671 of 671, 100.0
+  percent), each with 84 chart points read back from the chart XML.
+- pytest: 237 passed, 1 skipped (the LibreOffice render test, which CI's
+  `render` job runs).
+
 ### Changed
+- Version 1.0.0 in `pyproject.toml` and `supply_qbr.__version__`; the
+  Unreleased lines below moved under this heading, and
+  `docs/releases/v1.0.0.md` holds the release notes with each committed
+  deck's SHA-256. ([#40])
 - The README ends with "What I learned" (python-pptx chart XML, the slide
   master, why the saved deck is verified against the data, and percent
   versus points for the GSCPI, which crosses zero) and "Next steps", each
@@ -160,8 +190,10 @@ commit e392319).
 - `benchmarks/bench.py`, a GitHub Actions workflow on push and pull request,
   the README, `docs/HOW_IT_WORKS.md` and `docs/ROADMAP.md`; 48 tests.
 
-[Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...HEAD
+[Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#40]: https://github.com/victorashkar/supply-qbr-decks/pull/40
 [#39]: https://github.com/victorashkar/supply-qbr-decks/pull/39
 [#38]: https://github.com/victorashkar/supply-qbr-decks/pull/38
 [#37]: https://github.com/victorashkar/supply-qbr-decks/pull/37
