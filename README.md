@@ -1,5 +1,7 @@
 # supply-qbr-decks
 
+[![CI](https://github.com/victorashkar/supply-qbr-decks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victorashkar/supply-qbr-decks/actions/workflows/ci.yml?query=branch%3Amain)
+
 Builds a quarterly business review (QBR) PowerPoint deck about the US supply
 chain from five public indicators, and then reopens the saved .pptx to check
 every number on it against the data.
