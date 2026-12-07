@@ -13,7 +13,8 @@ Status: foundation. The pipeline runs end to end for all seven planned
 slides (executive summary, demand, inventory, freight, supply chain
 pressure, risks and watch list, and method and sources), and example decks
 for four quarters are committed. Remaining work is
-listed in [docs/ROADMAP.md](docs/ROADMAP.md).
+listed in [docs/ROADMAP.md](docs/ROADMAP.md), and what each pull request
+changed is in [CHANGELOG.md](CHANGELOG.md).
 
 ![Executive summary slide of the Q3 2026 deck](docs/slide-summary.png)
 
@@ -354,7 +355,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 205 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 215 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
