@@ -357,7 +357,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 215 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 231 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -475,3 +475,90 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 - Text fit is an estimate (half the font size per character), not
   PowerPoint's own text layout with Calibri's real letter widths: a line of
   wide capitals could overflow and pass, and narrow text could fail early.
+
+## What I learned
+
+Each point names the file or test where it can be seen.
+
+- **A native chart is XML plus a hidden workbook, and the XML can be read
+  back.** `render.py` passes the numbers to python-pptx as
+  `CategoryChartData`; the saved deck keeps them as the cached `<c:val>`
+  points of each series in `ppt/charts/`, next to an embedded workbook in
+  `ppt/embeddings/` that Edit Data opens
+  (`test_chart_is_native_with_embedded_workbook`). `verify.py` reads the
+  points back through python-pptx and compares them with DuckDB. python-pptx
+  has no property for "which point is highlighted", so `accent_points` in
+  `verify.py` looks for the accent colour inside the `<c:dPt>` elements of
+  each series; colouring a second column in the accent colour is then caught
+  (`test_demand_highlight_moved_is_caught`).
+- **Reference lines belong in the chart data, not on top of it.** The
+  pressure chart's +1.0 and -1.0 lines are two extra series filled from
+  `THRESHOLDS` in `findings.py` and styled as dashed grey lines by
+  `_style_threshold_series` in `render.py`. They show in Edit Data, move
+  with the chart and are checked point by point: dragging the +1.0 line to
+  +0.5 gives 12 errors (`test_moved_threshold_line_is_caught`).
+- **A .pptx records the clock as well as the data.** Every zip entry and
+  every embedded chart workbook carries the time it was written, so two
+  builds a minute apart differ. `repro.py` pins those times to the data's
+  retrieval date, and `test_without_normalizing_the_two_builds_differ` and
+  `test_two_builds_of_the_same_quarter_have_the_same_sha256` in
+  `tests/test_repro.py` show the before and after.
+- **python-pptx can change a slide master but cannot add a shape to one.**
+  `template.py` starts from python-pptx's default 4:3 template with eleven
+  layouts, keeps only "Title Only" (renamed "QBR Content"), sets the
+  headline style once in the master's `p:titleStyle`, and copies the "Public
+  data, not company data" text box from a scratch slide into the master's
+  shape tree with a new shape id. Because the label is on the master, no
+  slide can lose it. `tests/test_template.py` checks the single 16:9 layout,
+  that the label sits on the master and on no slide, and that shape ids are
+  unique. The verifier reads the headline size back from the master
+  (`master_title_size` in `verify.py`) to estimate whether text fits.
+- **Why verify the saved file against the data.** A deck is edited by
+  hand, copied forward and reopened weeks later; building it carefully
+  says nothing about the file someone opens. `tests/test_render_verify.py`,
+  `tests/test_watch.py` and `tests/test_method.py` hold 19 tests that edit a
+  saved deck on purpose (a table cell, a chart point, a threshold line, a
+  watch-list value, a licence, a pasted picture, a shape moved off the slide)
+  and check that each edit is reported on the slide where it was made. The same pass found a real bug in the generated
+  decks: with all four watch rules triggered the headline was 143 characters,
+  three lines in a two-line box (`CHANGELOG.md`, #31). The verifier also has
+  limits I only saw by using it: it compares text with content computed by
+  the same code, so the rollup formulas are checked separately against hand
+  arithmetic from `data/extract/monthly.csv` (`tests/test_warehouse.py`,
+  `tests/test_artifacts.py`), and it cannot see inside a chart's drawing,
+  which is how the render by `scripts/render_slides.py` showed the pressure
+  chart's quarter labels sitting on the zero line.
+- **Percent change is meaningless for an index that crosses zero.**
+  `change_text` in `content.py` shows percent for new orders and freight and
+  points (current minus earlier) for the two ratios and the GSCPI. Two
+  examples from the committed decks: in `artifacts/supply-qbr-2023Q2.pptx`
+  the GSCPI went from -0.11 in Q1 2023 to -1.32, shown as -1.21 points;
+  as a percent that is +1,065.5%, which reads as a large rise although
+  pressure eased. In `artifacts/supply-qbr-2026Q3.pptx` it went from -0.03
+  a year earlier to 1.18, shown as +1.21 points; as a percent that is
+  -3,636.7%, a fall, although pressure rose. `tests/test_learned.py` redoes
+  both by hand from `data/extract/monthly.csv`.
+
+## Next steps
+
+1. Release 1.0.0 (item 20 in `docs/ROADMAP.md`): move the Unreleased lines
+   of `CHANGELOG.md` under a new 1.0.0 version heading and raise the version in
+   `pyproject.toml` from 0.1.0.
+2. Build the Q4 2026 deck when its last months are published. On 2026-12-06
+   three indicators stopped at September; `python scripts/fetch_data.py
+   --check` (`refresh.py`) prints "2026Q4 can now be reported." once all
+   five have October to December. Then refresh the extract, rebuild with
+   `supply-qbr build-all` and rerun `scripts/render_slides.py`.
+3. Move the pressure chart's quarter labels off the zero line by setting the
+   category axis tick labels to the low position in `_chart` in
+   `render.py`, and add a check to `verify.py` that reads that setting back.
+4. Also compare the embedded workbook with the data. `verify.py` reads the
+   cached `<c:val>` points; the workbook in `ppt/embeddings/` that Edit
+   Data opens is only touched by `repro.py` to pin its dates.
+5. Show near misses on the watch list. The rules in `findings.py` either
+   trigger or not; in Q3 2026 freight fell 1.0% but only 0.9% the quarter
+   before, so "freight down two quarters" did not trigger and the slide
+   does not say how close it came (`test_freight_down_two_quarters_not_triggered_by_real_q3_2026_pattern`).
+6. Replace the half-font-size width estimate in `layout.py` with Calibri's
+   real letter widths, so a line of wide capitals cannot pass the fit check
+   and then overflow in PowerPoint.
