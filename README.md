@@ -143,6 +143,8 @@ flowchart LR
     W --> E["findings.py<br/>threshold rules, watch list"]
     D -->|"all quarters"| ST["study.py: supply-qbr study<br/>docs/threshold-study.md"]
     E -.->|"same rules and cutoffs"| ST
+    W --> CMP["compare.py: supply-qbr compare<br/>docs/quarter-comparison.md"]
+    E -.->|"same rules"| CMP
     subgraph content ["content.py build_content: seven slide builders"]
         S1["1 summary_slide"]
         S2["2 demand_slide"]
@@ -192,6 +194,7 @@ deck and writes the per-slide counts. The `Dockerfile` runs the same
 | `src/supply_qbr/warehouse.py` | Reads the dbt-built DuckDB file, one query per series for a chart's history; refuses gaps and incomplete quarters |
 | `src/supply_qbr/fmt.py` | The only place numbers are rounded and formatted for slides |
 | `src/supply_qbr/findings.py` | Rules and thresholds that produce the sentences and the watch list |
+| `src/supply_qbr/compare.py` | The four example quarters side by side: levels, changes, GSCPI band and watch rules (`docs/quarter-comparison.md`, the README's first table) |
 | `src/supply_qbr/study.py` | Threshold study: what the cutoffs in `findings.py` do on every quarter of the extract (`docs/threshold-study.md`) |
 | `src/supply_qbr/content.py` | What each slide says and shows, as plain data: `summary_slide`, `demand_slide`, `inventory_slide`, `freight_slide`, `pressure_slide`, `watch_slide`, `method_slide`, joined by `build_content` |
 | `src/supply_qbr/template.py` | The 16:9 slide master, layout and fixed regions |
@@ -450,7 +453,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 275 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 282 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -461,6 +464,7 @@ dbt build --project-dir dbt --profiles-dir dbt         # or run dbt yourself: wr
 supply-qbr dbt-report dbt/target/run_results.json      # dbt build: 3 of 3 models built, 26 of 26 dbt tests passed
 supply-qbr build --db build/warehouse.duckdb           # build from that file without rerunning dbt
 supply-qbr study --out docs/threshold-study.md         # rerun the threshold study (runs dbt build first)
+supply-qbr compare --out docs/quarter-comparison.md   # the four example quarters side by side (runs dbt build first)
 python scripts/fetch_data.py --check        # optional: list new months, revisions and a newly complete quarter (needs internet)
 python scripts/fetch_data.py                # optional: download fresh data and rewrite the extract (needs internet)
 python benchmarks/bench.py --runs 10
