@@ -11,3 +11,7 @@ data/raw/
 dbt/target/
 dbt/logs/
 logs/
+# Local files that are not part of the project: dbt writes a per-user
+# anonymous ID to dbt/.user.yml, and jobmax_project.json is tool metadata.
+dbt/.user.yml
+jobmax_project.json

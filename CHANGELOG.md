@@ -32,6 +32,11 @@ heading, which must match the version in `pyproject.toml`.
   and `docs/HOW_IT_WORKS.md` now say which figures are checked against
   what, and break the 671 checked figures down by kind. ([#48])
 
+### Removed
+- `dbt/.user.yml` (dbt's per-user anonymous ID) and `jobmax_project.json`
+  (local tool metadata) are no longer tracked; both are in `.gitignore`
+  and a test fails if either is committed again. ([#51])
+
 ### Fixed
 - The verifier no longer takes the content objects' word for the numbers:
   each numeric cell of the five indicator tables is rebuilt from DuckDB
@@ -224,6 +229,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#51]: https://github.com/victorashkar/supply-qbr-decks/pull/51
 [#50]: https://github.com/victorashkar/supply-qbr-decks/pull/50
 [#49]: https://github.com/victorashkar/supply-qbr-decks/pull/49
 [#48]: https://github.com/victorashkar/supply-qbr-decks/pull/48
