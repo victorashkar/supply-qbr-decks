@@ -1,7 +1,7 @@
 # Design: supply-qbr-decks
 
 ## Problem
-Operations, supply chain and business analysts are asked each quarter for a short executive deck: what happened to demand, inventory and freight, how much pressure the supply chain was under, and what to watch next. Such decks are usually rebuilt by hand. Charts get pasted as pictures, numbers drift from the source, and the story changes each quarter. This project builds the quarterly business review deck from public US supply-chain indicators, so every number on a slide comes from a query. Each deck uses one slide master, native editable PowerPoint charts and tables, and speaker notes that state the finding and how each figure was computed. A test suite reopens the saved .pptx files and checks every number, chart series and table cell against the data. Committed example decks cover several past quarters and the latest full quarter. The decks describe public US indicators. They are not any company's data or results.
+Operations, supply chain and business analysts are asked each quarter for a short executive deck: what happened to demand, inventory and freight, how much pressure the supply chain was under, and what to watch next. Such decks are usually rebuilt by hand. Charts get pasted as pictures, numbers drift from the source, and the story changes each quarter. This project builds the quarterly business review deck from public US supply-chain indicators, so every number on a slide comes from a query. Each deck uses one slide master, native editable PowerPoint charts and tables, and speaker notes that state the finding and how each figure was computed. A test suite reopens the saved .pptx files and checks every chart series and table cell against the data, and every number in the text against the values the data gives for that slide. Committed example decks cover several past quarters and the latest full quarter. The decks describe public US indicators. They are not any company's data or results.
 
 Target roles: Business analyst, data analyst, operations analyst, supply chain analyst, inventory or demand planning analyst, project or program coordinator, business intelligence analyst (entry level)
 
@@ -25,7 +25,7 @@ data-pipeline; UI: static-published-report; stack: Python, python-pptx (native c
 - findings: rules that turn the numbers into plain sentences with thresholds that are written down, such as inventory ratio rising for two quarters while new orders fall
 - template: one built slide master with fixed title, takeaway headline, chart, table, source footer and a 'public data, not company data' label
 - deck builder: takes a quarter and writes a 7-slide .pptx (summary, demand, inventory, freight, pressure, risks and watch list, method and sources) with native charts and tables plus speaker notes
-- verify: reopens the saved deck and compares every number, chart series and table cell with the DuckDB result
+- verify: reopens the saved deck and compares every chart series and table cell with the DuckDB result, and checks each number in the text is one of the DuckDB values for the slide's series
 - docs/HOW_IT_WORKS.md: a business-student explanation of each indicator, each calculation and each slide
 - artifacts/: committed example decks for several quarters
 
@@ -38,7 +38,7 @@ data-pipeline; UI: static-published-report; stack: Python, python-pptx (native c
 - Count of dbt tests passed on the quarterly models
 
 ## Tests
-- Every number in slide text is parsed and matched to the DuckDB value to its stated rounding
+- Every number in slide text is parsed and must be one of the DuckDB values for the slide's series, to its stated rounding (a set check: it does not prove which sentence the number belongs in)
 - Chart XML series values equal the quarterly table for each chart
 - Table cells on each slide equal the query result
 - Every slide has non-empty speaker notes that name the series and the calculation
