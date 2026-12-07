@@ -97,7 +97,8 @@ def test_subsections_use_keep_a_changelog_kinds():
 
 
 def test_every_entry_after_the_foundation_ends_with_its_pull_request():
-    entries = _entries(_from_pull_requests())
+    # Per section, so one section's free-text summary is not read as an entry.
+    entries = [e for h, body in _sections() if "[0.1.0]" not in h for e in _entries(body)]
     assert entries
     for entry in entries:
         assert re.search(r"\(\[#\d+\](, \[#\d+\])*\)$", entry), entry
@@ -109,8 +110,9 @@ def test_foundation_has_no_pull_request_entries():
 
 def test_release_1_0_0_holds_every_pull_request_up_to_the_release():
     # Unreleased was emptied into 1.0.0; the release pull request is #40.
-    assert _entries(_unreleased()) == []
+    # Lines added since then name later pull requests only.
     assert _pr_numbers(_version("1.0.0")) == set(range(FIRST_PR, 41))
+    assert all(n > 40 for n in _pr_numbers(_unreleased()))
 
 
 def test_release_1_0_0_summary_matches_the_verified_decks():
@@ -125,9 +127,14 @@ def test_release_1_0_0_summary_matches_the_verified_decks():
 
 
 def test_pull_requests_listed_without_gaps():
-    numbers = _pr_numbers(_from_pull_requests())
-    assert min(numbers) == FIRST_PR
-    assert numbers == set(range(FIRST_PR, max(numbers) + 1))
+    # Up to the 1.0.0 release every number from 21 was a pull request. Later
+    # issues take numbers too (review issue #41 came before its pull request
+    # #42), so after the release the numbers only have to be new and rising.
+    released = _pr_numbers(_version("1.0.0"))
+    assert min(released) == FIRST_PR
+    assert released == set(range(FIRST_PR, max(released) + 1))
+    later = _pr_numbers(_unreleased())
+    assert all(n > max(released) for n in later)
 
 
 def test_every_reference_link_is_defined():

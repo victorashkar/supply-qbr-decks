@@ -99,3 +99,18 @@ def test_how_it_works_flow_names_every_step():
         assert name in flow, name
     for builder in _slide_builders():
         assert builder in flow, builder
+
+
+def test_verify_claim_names_the_independent_checks_the_code_has():
+    """The README must not say more about verify than verify.py does: it names
+    the two sources (the content, and values worked out without content.py)
+    and the functions behind the second exist."""
+    flat = re.sub(r"\s+", " ", README)
+    assert "Text, every table cell and every chart point are compared with the data" not in flat
+    assert "without `content.py`" in flat
+    assert "which sentence it sits in is checked against step 4 only" in flat
+    code = (ROOT / "src/supply_qbr/verify.py").read_text(encoding="utf-8")
+    for name in ("independent_cells", "independent_text_figures", "data_figures"):
+        assert f"def {name}(" in code
+    how = re.sub(r"\s+", " ", HOW)
+    assert "Why check twice?" in how

@@ -1,10 +1,30 @@
 """Reopen a saved deck and check every figure on it against the data.
 
+Two kinds of "expected" are used, and the difference matters. The content
+objects (content.py) are what the deck was drawn from, so comparing with
+them only proves the saved file still says what was built. Every figure is
+therefore also compared with values worked out here from the warehouse, the
+thresholds or provenance, without content.py, so a wrong number content.py
+itself produced fails too.
+
 Checks, per slide:
   * layout comes from the single QBR master and there are no picture shapes;
-  * the headline, section, body and source text equal the expected text, and
-    every number token found in that text is one the slide is allowed to show;
-  * every table cell equals the expected cell;
+  * the headline, section, body and source text equal the content's text
+    (catches an edit after rendering);
+  * every number token in that text is one the content declared and also one
+    the data gives: a level, change or size of change of one of the slide's
+    series for the reported quarter, the quarter before or a year earlier
+    (from DuckDB quarter averages, formatted with fmt.py), a threshold, a
+    count recomputed from the data or the watch table, or a provenance date
+    or row count (independent_text_figures). This is a set check: it proves
+    the number is a true one, not which sentence slot it fills; the exact
+    sentence is checked against the content only;
+  * every table cell equals the content's cell; on the five KPI tables
+    (summary, demand, inventory, freight, pressure) every numeric cell must
+    also equal the value rebuilt from DuckDB using the row label (series)
+    and column header (quarter, QoQ or YoY), with changes worked out from
+    the two quarter averages rather than read from dbt's change columns
+    (independent_cells);
   * the chart is the expected native type (line with markers or clustered
     column), and every category and point read back from the chart XML
     equals the quarter average from DuckDB divided by the chart's scale,
@@ -12,10 +32,11 @@ Checks, per slide:
   * the reported quarter, and only it, is drawn in the accent colour;
   * threshold series (the GSCPI +1.0 and -1.0 lines) follow the data series,
     and every point equals the value in findings.THRESHOLDS;
-  * watch list rows: each reading is read again from DuckDB by series,
-    quarter and field, re-formatted and compared with the Value cell, and
-    re-tested against its threshold in findings.THRESHOLDS; the Trigger cell
-    must state that threshold. An empty watch list must have no table;
+  * watch list rows: which series, quarter and field a row reports comes
+    from the content's evidence list; the reading itself is read again from
+    DuckDB, re-formatted and compared with the Value cell, and re-tested
+    against its threshold in findings.THRESHOLDS; the Trigger cell must
+    state that threshold. An empty watch list must have no table;
   * method and sources table: each row is rebuilt from sources.SERIES and the
     provenance record (data/extract/provenance.json) and compared cell by
     cell; the rows must cover every deck series once, each raw file's URL in
@@ -46,9 +67,10 @@ from pptx import Presentation
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
+from . import fmt
 from .content import DeckContent, SlideContent
 from .content import DECK_SERIES
-from .findings import THRESHOLDS, passes, reading_text, trigger_text
+from .findings import THRESHOLDS, WATCH_RULES, passes, reading_text, trigger_text
 from .layout import (
     DEFAULT_SIZE_PT,
     Box,
@@ -61,7 +83,7 @@ from .layout import (
 from .provenance import Provenance
 from .sources import SERIES
 from .template import ACCENT, CONTENT_LAYOUT, MASTER_LABEL_NAME
-from .warehouse import Warehouse, quarter_label
+from .warehouse import IncompleteQuarterError, Warehouse, quarter_label, shift_quarter
 
 # Quarter labels ("Q3 2026") are names, not figures; dates are figures.
 QUARTER_LABEL_RE = re.compile(r"\bQ[1-4] \d{4}\b")
@@ -211,7 +233,165 @@ def _text_of(slide, name) -> str | None:
     return None if shape is None else shape.text_frame.text
 
 
-def _check_text(rep: SlideReport, slide, content: SlideContent) -> None:
+# --- What the data says, worked out here rather than taken from content.py ---
+#
+# The expected text and cells in SlideContent come from content.py, the same
+# code that drew the deck, so comparing the slide with them only catches a
+# change made after rendering. The functions below rebuild the numbers from
+# the warehouse quarter averages, THRESHOLDS and provenance on their own, so a
+# wrong number that content.py put on the slide fails too. Rounding is shared:
+# both sides format through fmt.py.
+
+# Series whose values may appear in each slide's text.
+SLIDE_SERIES = {
+    "summary": DECK_SERIES,
+    "demand": ["AMTMNO"],
+    "inventory": ["ISRATIO", "RETAILIRSA"],
+    "freight": ["TSIFRGHT"],
+    "pressure": ["GSCPI"],
+    "watch": [],
+    "method": [],
+}
+# Changes are shown in percent for these levels, in points for the others.
+PERCENT_CHANGE = {"AMTMNO", "TSIFRGHT"}
+# Row label in a KPI table -> the series the row reports.
+ROW_SERIES = {
+    "New orders, manufacturing": "AMTMNO",
+    "Inventories/sales, all business": "ISRATIO",
+    "Inventories/sales, retail": "RETAILIRSA",
+    "Freight index (TSI)": "TSIFRGHT",
+    "Supply chain pressure (GSCPI)": "GSCPI",
+    "Total manufacturing": "AMTMNO",
+    "All business": "ISRATIO",
+    "Retail": "RETAILIRSA",
+    "For-hire freight (TSI)": "TSIFRGHT",
+    "Std. deviations": "GSCPI",
+}
+KPI_SLIDES = ("summary", "demand", "inventory", "freight", "pressure")
+
+
+def level_of(series_id: str, value: float) -> str:
+    """A quarter average as the deck prints it."""
+    if series_id == "AMTMNO":
+        return fmt.usd_bn(value)
+    if series_id == "TSIFRGHT":
+        return fmt.index(value)
+    if series_id == "GSCPI":
+        return fmt.sd(value)
+    return fmt.ratio(value)
+
+
+def change_of(series_id: str, now: float, before: float | None) -> str:
+    """The change from `before` to `now`: percent for levels, points otherwise.
+
+    Worked out from the two quarter averages, as dbt's quarterly.sql does
+    (100 * (now - before) / before), not read from its qoq or yoy columns.
+    """
+    if before is None:
+        return "n/a"
+    if series_id in PERCENT_CHANGE:
+        return fmt.pct(100 * (now - before) / before)
+    return fmt.signed(now - before, 2)
+
+
+def _average(wh: Warehouse, series_id: str, quarter: str) -> float | None:
+    try:
+        return wh.quarter(series_id, quarter).avg_value
+    except IncompleteQuarterError:
+        return None
+
+
+def data_figures(wh: Warehouse, series_id: str, quarter: str) -> set[str]:
+    """Every way the deck may print a value of this series for this quarter:
+    the level of the quarter, of the one before and of the same quarter a
+    year earlier; the change on each, signed; and the size of a percent
+    change, as written after "rose" or "fell"."""
+    now = _average(wh, series_id, quarter)
+    if now is None:
+        return set()
+    out = {level_of(series_id, now)}
+    for back in (1, 4):
+        before = _average(wh, series_id, shift_quarter(quarter, -back))
+        if before is None:
+            continue
+        out.add(level_of(series_id, before))
+        out.add(change_of(series_id, now, before))
+        if series_id in PERCENT_CHANGE:
+            out.add(fmt.pct_abs(100 * (now - before) / before))
+    return out
+
+
+def independent_text_figures(
+    slide, content: SlideContent, wh: Warehouse, quarter: str, prov: Provenance | None
+) -> set[str]:
+    """The numbers this slide's text may show, from data, rules and provenance."""
+    out: set[str] = set()
+    if prov is not None:
+        out.add(prov.retrieved)
+    for sid in SLIDE_SERIES.get(content.key, []):
+        out |= data_figures(wh, sid, quarter)
+    if content.key == "pressure" and content.chart is not None:
+        high, low = THRESHOLDS["gscpi_high"], THRESHOLDS["gscpi_low"]
+        n = len(content.chart.categories)
+        values = [r.avg_value for r in wh.history("GSCPI", quarter, n)]
+        out |= {fmt.signed(high, 1), fmt.signed(low, 1), str(n)}
+        out |= {str(sum(v > high for v in values)), str(sum(v < low for v in values))}
+    if content.key == "watch":
+        shape = _shape(slide, "Table")
+        rows = range(1, len(shape.table.rows)) if shape is not None and shape.has_table else []
+        hit = {shape.table.cell(r, 0).text for r in rows}
+        out |= {str(len(hit)), str(len(WATCH_RULES))}
+        out |= {
+            fmt.signed(THRESHOLDS["ratio_move"], 2),
+            fmt.pct(-THRESHOLDS["level_move_pct"]),
+            fmt.signed(THRESHOLDS["gscpi_high"], 1),
+        }
+    if content.key == "method" and prov is not None:
+        out |= {prov.gscpi_vintage, prov.extract_start, str(prov.rows)}
+    return {_bare(f) for f in out}
+
+
+def independent_cells(
+    header: list[str], labels: list[str], key: str, wh: Warehouse, quarter: str
+) -> dict[tuple[int, int], str]:
+    """Numeric cells of a KPI table rebuilt from the warehouse.
+
+    The row label says which series a row reports; the column header says
+    what each column holds: the quarter's own label is its average, the
+    previous quarter's label that quarter's average, "QoQ" or "vs <previous
+    quarter>" the change on it, and "YoY" or "vs <same quarter last year>"
+    the change on that one. A header this does not know gets no entry, and
+    the cell then fails as having nothing to check it against.
+    """
+    if key not in KPI_SLIDES:
+        return {}
+    prev_q, prev_y = shift_quarter(quarter, -1), shift_quarter(quarter, -4)
+    out = {}
+    for r, label in enumerate(labels, start=1):
+        sid = ROW_SERIES.get(label)
+        if sid is None:
+            continue
+        now = _average(wh, sid, quarter)
+        if now is None:
+            continue
+        for c, head in enumerate(header):
+            if head == quarter_label(quarter):
+                out[(r, c)] = level_of(sid, now)
+            elif head == quarter_label(prev_q):
+                before = _average(wh, sid, prev_q)
+                out[(r, c)] = "n/a" if before is None else level_of(sid, before)
+            elif head in ("QoQ", f"vs {quarter_label(prev_q)}"):
+                out[(r, c)] = change_of(sid, now, _average(wh, sid, prev_q))
+            elif head in ("YoY", f"vs {quarter_label(prev_y)}"):
+                out[(r, c)] = change_of(sid, now, _average(wh, sid, prev_y))
+    return out
+
+
+def _check_text(
+    rep: SlideReport, slide, content: SlideContent, data: set[str] | None = None
+) -> None:
+    """Text must equal content's text, and each number in it must be one the
+    content declared and, when `data` is given, one the data gives too."""
     expected = {
         "title": content.headline,
         "Section": content.section.upper(),
@@ -228,7 +408,12 @@ def _check_text(rep: SlideReport, slide, content: SlideContent) -> None:
             found_text.append(got)
     allowed = {_bare(f) for f in content.figures}
     for token in number_tokens("\n".join(found_text)):
-        rep.check(_bare(token) in allowed, f"slide {rep.index}: number {token!r} not backed by data")
+        if _bare(token) not in allowed:
+            rep.check(False, f"slide {rep.index}: number {token!r} not backed by data")
+        elif data is not None and _bare(token) not in data:
+            rep.check(False, f"slide {rep.index}: number {token!r} is not a value the data gives")
+        else:
+            rep.check(True, "")
     # Every figure the content intended to show must actually be on the slide.
     shown = Counter(_bare(t) for t in number_tokens("\n".join(found_text)))
     for fig in set(content.figures):
@@ -236,7 +421,11 @@ def _check_text(rep: SlideReport, slide, content: SlideContent) -> None:
             rep.errors.append(f"slide {rep.index}: expected figure {fig!r} missing")
 
 
-def _check_table(rep: SlideReport, slide, content: SlideContent) -> None:
+def _check_table(
+    rep: SlideReport, slide, content: SlideContent, wh: Warehouse | None = None, quarter: str = ""
+) -> None:
+    """Every cell must equal content's cell; on the KPI tables each numeric
+    cell must also equal the value rebuilt from the warehouse."""
     if content.table is None:
         return
     shape = _shape(slide, "Table")
@@ -248,13 +437,26 @@ def _check_table(rep: SlideReport, slide, content: SlideContent) -> None:
     if len(table.rows) != len(want) or len(table.columns) != len(want[0]):
         rep.errors.append(f"slide {rep.index}: table shape differs")
         return
+    truth = {}
+    if wh is not None and content.key in KPI_SLIDES:
+        labels = [table.cell(r, 0).text for r in range(1, len(table.rows))]
+        header = [table.cell(0, c).text for c in range(len(table.columns))]
+        truth = independent_cells(header, labels, content.key, wh, quarter)
     for r, row in enumerate(want):
         for c, cell_want in enumerate(row):
             got = table.cell(r, c).text
             # A body cell holding a number is a figure; text cells such as a
             # quarter label or "New orders QoQ" are labels and must still match.
             if r > 0 and c > 0 and number_tokens(cell_want):
-                rep.check(got == cell_want, f"slide {rep.index} cell ({r},{c}): {got!r} != {cell_want!r}", CELL)
+                where = f"slide {rep.index} cell ({r},{c})"
+                if got != cell_want:
+                    rep.check(False, f"{where}: {got!r} != {cell_want!r}", CELL)
+                elif content.key in KPI_SLIDES and wh is not None and (r, c) not in truth:
+                    rep.check(False, f"{where}: no data value to check {got!r} against", CELL)
+                elif (r, c) in truth and got != truth[(r, c)]:
+                    rep.check(False, f"{where}: {got!r} != data {truth[(r, c)]!r}", CELL)
+                else:
+                    rep.check(True, "", CELL)
             elif got != cell_want:
                 rep.errors.append(f"slide {rep.index} label ({r},{c}): {got!r} != {cell_want!r}")
 
@@ -515,8 +717,9 @@ def verify_deck(
         pictures = [s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]
         if pictures:
             rep.errors.append(f"slide {i}: {len(pictures)} picture shapes")
-        _check_text(rep, slide, content)
-        _check_table(rep, slide, content)
+        data = independent_text_figures(slide, content, wh, deck.quarter, prov)
+        _check_text(rep, slide, content, data)
+        _check_table(rep, slide, content, wh, deck.quarter)
         _check_chart(rep, slide, content, wh, deck.quarter)
         _check_watch(rep, slide, content, wh)
         _check_method(rep, slide, content, prov)

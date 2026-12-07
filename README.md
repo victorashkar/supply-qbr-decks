@@ -71,14 +71,28 @@ does not match the data.
 4. **Content, then rendering**: slide content (headline, table cells, chart
    series, notes, the list of figures each slide may show) is computed first,
    then drawn with python-pptx on one slide master.
-5. **Verify**: the saved file is reopened. Text, every table cell and every
-   chart point are compared with the data; chart points are read back from
-   the chart XML and compared with the DuckDB quarter averages directly, and
-   the GSCPI threshold lines are compared with the thresholds in
-   `findings.py`. Each watch-list reading is read again from DuckDB by
-   series, quarter and field and re-tested against its threshold. Each row
-   of the method and sources table is rebuilt from `sources.py` and
-   `data/extract/provenance.json` and compared cell by cell. The verifier
+5. **Verify**: the saved file is reopened and checked twice over. First
+   against the content of step 4, which catches a hand edit to the saved
+   file. Then against values `verify.py` works out on its own from DuckDB,
+   the thresholds and provenance, without `content.py`, which catches a
+   wrong number that step 4 itself produced:
+   - chart points are read back from the chart XML and compared with the
+     DuckDB quarter averages; the GSCPI threshold lines with the thresholds
+     in `findings.py`;
+   - each numeric cell of the five indicator tables is rebuilt from DuckDB
+     using its row label (which series) and column header (which quarter,
+     QoQ or YoY), with the change worked out from the two quarter averages;
+   - each number in slide text must be a level or change of one of the
+     slide's series around the reported quarter, a threshold, a count
+     recomputed from the data, or a provenance date. This shows the number
+     is a true one; which sentence it sits in is checked against step 4 only;
+   - each watch-list reading is read again from DuckDB by series, quarter
+     and field (which reading a row shows comes from step 4) and re-tested
+     against its threshold;
+   - each row of the method and sources table is rebuilt from `sources.py`
+     and `data/extract/provenance.json` and compared cell by cell.
+
+   The verifier
    counts text figures, table cells and chart points per slide;
    `supply-qbr verify DECK --json report.json` writes those counts, the
    percent matched and every error to a JSON file

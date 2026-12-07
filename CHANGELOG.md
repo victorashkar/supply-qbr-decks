@@ -10,6 +10,15 @@ heading, which must match the version in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Fixed
+- The verifier no longer takes the content objects' word for the numbers:
+  each numeric cell of the five indicator tables is rebuilt from DuckDB
+  quarter averages using its row label and column header, and each number
+  in slide text must also be a value the data, the thresholds or
+  provenance give, so a wrong figure made by `content.py` fails instead of
+  matching itself. README and `docs/HOW_IT_WORKS.md` now say which checks
+  use which source. ([#42])
+
 ## [1.0.0] - 2026-12-06
 
 The seven-slide deck, built from a dbt-duckdb rollup and checked against
@@ -193,6 +202,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#42]: https://github.com/victorashkar/supply-qbr-decks/pull/42
 [#40]: https://github.com/victorashkar/supply-qbr-decks/pull/40
 [#39]: https://github.com/victorashkar/supply-qbr-decks/pull/39
 [#38]: https://github.com/victorashkar/supply-qbr-decks/pull/38

@@ -287,7 +287,18 @@ PowerPoint would, and checks:
 
 - every number in the headline, bullets and source line is one the slide is
   supposed to show, and every expected number is there;
-- every table cell equals the value computed from the data;
+- each of those numbers is also worked out again from the data, without the
+  code that wrote the slide: it must be the quarter's value, the previous
+  quarter's, the value a year earlier, or the change between them, for an
+  indicator on that slide (or a threshold, a count of quarters, or a date
+  from the download record). This proves the number is true, though not
+  that it sits in the right sentence; the wording itself is compared with
+  what the slide builder produced;
+- every number in the five indicator tables is worked out again from the
+  database: the row says which indicator, the column says which quarter or
+  which change, and the change is recalculated from the two quarter
+  averages. A table cell that the slide builder got wrong fails here even
+  though the deck shows exactly what the builder produced;
 - every point in every chart, read back out of the chart's own XML, equals
   the quarter average from the database (for new orders, divided by 1,000
   to get billions);
@@ -304,6 +315,14 @@ PowerPoint would, and checks:
   and the dates and row count in the steps must be the ones recorded;
 - every slide uses the master's layout, has no pasted pictures, and has
   speaker notes naming its series.
+
+Why check twice? The slide builders and the drawing step share the same
+content, so comparing the deck only with that content would prove the file
+was saved correctly, not that the numbers are right. A mistake in a builder
+(say, the year-on-year change put in the quarter-on-quarter column) would
+show up on the slide and in the content alike and still "match". The second
+check, from the database, is what catches that kind of mistake; the tests
+make such a mistake on purpose and expect verify to fail.
 
 If someone edits a number by hand in PowerPoint, the verify step reports
 exactly which slide and cell no longer match. The tests do this on purpose
