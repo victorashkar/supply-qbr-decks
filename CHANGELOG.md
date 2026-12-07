@@ -10,6 +10,15 @@ heading, which must match the version in `pyproject.toml`.
 
 ## [Unreleased]
 
+### Added
+- Tamper tests that put the fault into content generation instead of the
+  saved file (QoQ and YoY columns swapped, a wrong value, one ratio's rows
+  for another, swapped row labels) and check that verify fails. Two more
+  tests pin what verify does not catch: a true number in the wrong
+  sentence, and a rounding fault in `fmt.py`. The README, `docs/DESIGN.md`
+  and `docs/HOW_IT_WORKS.md` now say which figures are checked against
+  what, and break the 671 checked figures down by kind. ([#48])
+
 ### Fixed
 - The verifier no longer takes the content objects' word for the numbers:
   each numeric cell of the five indicator tables is rebuilt from DuckDB
@@ -17,7 +26,7 @@ heading, which must match the version in `pyproject.toml`.
   in slide text must also be a value the data, the thresholds or
   provenance give, so a wrong figure made by `content.py` fails instead of
   matching itself. README and `docs/HOW_IT_WORKS.md` now say which checks
-  use which source. ([#42])
+  use which source. ([#47])
 
 ## [1.0.0] - 2026-12-06
 
@@ -202,7 +211,8 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
-[#42]: https://github.com/victorashkar/supply-qbr-decks/pull/42
+[#48]: https://github.com/victorashkar/supply-qbr-decks/pull/48
+[#47]: https://github.com/victorashkar/supply-qbr-decks/pull/47
 [#40]: https://github.com/victorashkar/supply-qbr-decks/pull/40
 [#39]: https://github.com/victorashkar/supply-qbr-decks/pull/39
 [#38]: https://github.com/victorashkar/supply-qbr-decks/pull/38

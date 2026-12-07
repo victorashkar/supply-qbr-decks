@@ -3,8 +3,11 @@
 [![CI](https://github.com/victorashkar/supply-qbr-decks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victorashkar/supply-qbr-decks/actions/workflows/ci.yml?query=branch%3Amain)
 
 Builds a quarterly business review (QBR) PowerPoint deck about the US supply
-chain from five public indicators, and then reopens the saved .pptx to check
-every number on it against the data.
+chain from five public indicators, and then reopens the saved .pptx and
+checks its numbers: chart points and indicator-table cells are worked out
+again from the data, and each number in the text must be a true value for
+that slide's indicators (not necessarily the one its sentence names; see
+Limitations).
 
 All data is public (US Census Bureau and Bureau of Transportation Statistics
 series republished by FRED, and the New York Fed's Global Supply Chain
@@ -14,8 +17,14 @@ not any employer's work, data or results.
 Status: version 1.0.0, released 2026-12-06. The pipeline runs end to end
 for all seven slides (executive summary, demand, inventory, freight, supply
 chain pressure, risks and watch list, and method and sources), and example
-decks for four quarters are committed; together they check 671 of 671
-figures. The release notes are in
+decks for four quarters are committed. Across the four, 671 figures are
+checked and all match: 336 chart points (240 quarter averages compared with
+DuckDB, 96 threshold-line points compared with the thresholds in
+`findings.py`), 172 table cells (140 indicator-table cells rebuilt from
+DuckDB, 8 watch-list cells re-read from DuckDB, 24 sources-table cells
+rebuilt from `sources.py` and the download record) and 163 numbers in
+slide text, each checked to be one of the values the data gives for that
+slide. The release notes are in
 [docs/releases/v1.0.0.md](docs/releases/v1.0.0.md), the plan that led here
 in [docs/ROADMAP.md](docs/ROADMAP.md), and what each pull request changed
 in [CHANGELOG.md](CHANGELOG.md).
@@ -45,8 +54,9 @@ story changes from quarter to quarter.
 This project makes the deck a build output. Every number on a slide comes
 from a dbt-built, tested SQL table over the downloaded data, every chart is a native editable
 PowerPoint chart, every slide has speaker notes that say how the figures
-were calculated, and a verifier fails the build if any figure on the slide
-does not match the data.
+were calculated, and a verifier fails the build if a chart point or table
+cell does not match the data, or if a number in the text is not one of the
+values the data gives for that slide.
 
 ## Approach
 
@@ -100,6 +110,15 @@ does not match the data.
    layout: every shape lies on the slide, no two overlap (a table taken at
    the height its wrapped cells grow it to), and the text of each box fits
    it, estimated from the font size and the box size (`layout.py`).
+
+   `tests/test_verify_tamper.py` checks the second half of that claim by
+   putting the fault into content generation rather than the saved file:
+   the rows `content.py` reads come back with the QoQ and YoY columns
+   swapped, with a wrong new orders or freight value, or with one ratio's
+   rows in place of the other, or `content.py` names the two ratio rows the
+   wrong way round. The deck then agrees with its own content, and each
+   case still fails verify, with the exact cells, points and text numbers
+   listed in the test.
 
 ## Architecture
 
@@ -197,7 +216,7 @@ python benchmarks/bench.py --runs 10 --checkout-runs 5 --json benchmarks/results
 | Measure | Value |
 |---|---|
 | dbt tests passed on the extract | 26 of 26 (3 of 3 models built) |
-| Figures checked by the verifier | 167 of 167 match |
+| Figures checked by the verifier (40 text, 43 table cells, 84 chart points) | 167 of 167 match |
 | Chart points read back from chart XML and matched | 84 (60 data, 24 threshold) |
 | Slides on the single master's layout | 7 of 7 |
 | Picture shapes (pasted charts) | 0 |
@@ -471,9 +490,18 @@ explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
   from freshly fetched data, run `scripts/fetch_data.py` first and rebuild
   the image. The byte-for-byte match with `artifacts/` was seen on a
   linux/arm64 image; on another platform the verify line is the check.
-- The verifier checks the deck against slide content computed by the same
-  code, plus chart points straight from DuckDB. A wrong formula in the
-  rollup itself is caught by the hand-checked unit tests, not by the verifier.
+- What the verifier does not prove, each pinned by a test in
+  `tests/test_verify_tamper.py`. A number in slide text is checked to be one
+  of the true values for the slide's indicators (this quarter, last quarter,
+  a year earlier, or a change between them), not the one its sentence
+  names: with the QoQ and YoY columns swapped, "new orders rose 7.0% on the
+  previous quarter" passes the text check, because 7.0% is the true
+  year-on-year change; that deck fails only on its tables. Rounding goes
+  through `fmt.py` on both sides, so a rounding fault there (cutting +1.67%
+  to +1.6%) passes. Which reading a watch-list row shows comes from
+  `content.py`; the verifier re-reads that reading and its threshold. A
+  wrong formula in the dbt rollup itself is caught by the hand-checked unit
+  tests, not by the verifier.
 - The dbt project is found next to `src/`, so the package must be installed
   from this checkout (`pip install -e .`); a plain wheel install has no
   `dbt/` folder.
@@ -538,8 +566,8 @@ Each point names the file or test where it can be seen.
   and check that each edit is reported on the slide where it was made. The same pass found a real bug in the generated
   decks: with all four watch rules triggered the headline was 143 characters,
   three lines in a two-line box (`CHANGELOG.md`, #31). The verifier also has
-  limits I only saw by using it: it compares text with content computed by
-  the same code, so the rollup formulas are checked separately against hand
+  limits I only saw by using it: it reads its numbers from the same DuckDB
+  tables the deck was built from, so the rollup formulas are checked separately against hand
   arithmetic from `data/extract/monthly.csv` (`tests/test_warehouse.py`,
   `tests/test_artifacts.py`), and it cannot see inside a chart's drawing,
   which is how the render by `scripts/render_slides.py` showed the pressure

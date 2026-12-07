@@ -46,8 +46,12 @@ its own.
 5. **Draw the deck.** The content is drawn on the one slide master as
    native PowerPoint charts and tables, and the saved file has its internal
    dates pinned so the same data always gives the same file.
-6. **Check the saved deck.** The file is opened again and every number is
-   compared with the database, the rules and the download record, and every
+6. **Check the saved deck.** The file is opened again. Every chart point
+   and every number in the indicator tables is worked out again from the
+   database; every number in the text must be one of the true values for
+   that slide (the next section says what that does and does not prove);
+   the watch list and sources table are checked against the database, the
+   rules and the download record; and every
    box is checked to sit on the slide and hold its text. The result is one
    line, "verify: 167 of 167 figures match" for the latest deck. With
    `supply-qbr verify DECK --json report.json` the same check also writes a
@@ -321,8 +325,25 @@ content, so comparing the deck only with that content would prove the file
 was saved correctly, not that the numbers are right. A mistake in a builder
 (say, the year-on-year change put in the quarter-on-quarter column) would
 show up on the slide and in the content alike and still "match". The second
-check, from the database, is what catches that kind of mistake; the tests
-make such a mistake on purpose and expect verify to fail.
+check, from the database, is what catches that kind of mistake.
+
+The tests make such mistakes on purpose, inside the slide builders rather
+than in the saved file (`tests/test_verify_tamper.py`): the builders are
+handed data with the quarter-on-quarter and year-on-year columns swapped,
+with new orders $10bn too high, or with the all-business ratio in place of
+the retail one, or they label the two ratio rows the wrong way round. Each
+time the deck agrees with what the builder produced, and each time verify
+still fails, naming the cells, chart points and text numbers that are
+wrong.
+
+Two gaps remain, and tests pin both so this page stays true. First, a
+number in a sentence is only checked to be a true number for that slide,
+not the right one for that sentence: with the columns swapped, the
+headline "new orders rose 7.0% on the previous quarter" passes the text
+check, because 7.0% is the true change on a year earlier. That deck fails
+only because its tables show the same swap. Second, both the builders and
+the checker round through the same formatting code (`fmt.py`), so a
+rounding mistake there would be on both sides and would not be seen.
 
 If someone edits a number by hand in PowerPoint, the verify step reports
 exactly which slide and cell no longer match. The tests do this on purpose
@@ -506,8 +527,13 @@ Software projects number their releases so a reader knows which version
 they are looking at. This project used 0.1.0 while the deck was being
 built slide by slide. Version 1.0.0 (2026-12-06) marks the point where the
 deck has all seven slides, the quarterly numbers come from the dbt project
-with its 26 data checks, and every figure on the four example decks is
-checked against the data: 671 of 671 match.
+with its 26 data checks, and the four example decks pass the checker:
+671 of 671 checked figures match. Those are 336 chart points (240 compared
+with the database, 96 on the threshold lines compared with the written
+thresholds), 172 table cells (140 in the indicator tables rebuilt from the
+database, 8 in the watch list read again from it, 24 in the sources table
+rebuilt from the download record) and 163 numbers in slide text, each one
+of the true values for its slide.
 
 Before the version number changed, all four decks were rebuilt from the
 committed data and compared with the ones in `artifacts/`; each came out
