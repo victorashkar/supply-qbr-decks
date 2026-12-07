@@ -11,12 +11,14 @@ series republished by FRED, and the New York Fed's Global Supply Chain
 Pressure Index). The decks describe the US economy, not any company. They are
 not any employer's work, data or results.
 
-Status: foundation. The pipeline runs end to end for all seven planned
-slides (executive summary, demand, inventory, freight, supply chain
-pressure, risks and watch list, and method and sources), and example decks
-for four quarters are committed. Remaining work is
-listed in [docs/ROADMAP.md](docs/ROADMAP.md), and what each pull request
-changed is in [CHANGELOG.md](CHANGELOG.md).
+Status: version 1.0.0, released 2026-12-06. The pipeline runs end to end
+for all seven slides (executive summary, demand, inventory, freight, supply
+chain pressure, risks and watch list, and method and sources), and example
+decks for four quarters are committed; together they check 671 of 671
+figures. The release notes are in
+[docs/releases/v1.0.0.md](docs/releases/v1.0.0.md), the plan that led here
+in [docs/ROADMAP.md](docs/ROADMAP.md), and what each pull request changed
+in [CHANGELOG.md](CHANGELOG.md).
 
 ![Executive summary slide of the Q3 2026 deck](docs/slide-summary.png)
 
@@ -541,24 +543,21 @@ Each point names the file or test where it can be seen.
 
 ## Next steps
 
-1. Release 1.0.0 (item 20 in `docs/ROADMAP.md`): move the Unreleased lines
-   of `CHANGELOG.md` under a new 1.0.0 version heading and raise the version in
-   `pyproject.toml` from 0.1.0.
-2. Build the Q4 2026 deck when its last months are published. On 2026-12-06
+1. Build the Q4 2026 deck when its last months are published. On 2026-12-06
    three indicators stopped at September; `python scripts/fetch_data.py
    --check` (`refresh.py`) prints "2026Q4 can now be reported." once all
    five have October to December. Then refresh the extract, rebuild with
    `supply-qbr build-all` and rerun `scripts/render_slides.py`.
-3. Move the pressure chart's quarter labels off the zero line by setting the
+2. Move the pressure chart's quarter labels off the zero line by setting the
    category axis tick labels to the low position in `_chart` in
    `render.py`, and add a check to `verify.py` that reads that setting back.
-4. Also compare the embedded workbook with the data. `verify.py` reads the
+3. Also compare the embedded workbook with the data. `verify.py` reads the
    cached `<c:val>` points; the workbook in `ppt/embeddings/` that Edit
    Data opens is only touched by `repro.py` to pin its dates.
-5. Show near misses on the watch list. The rules in `findings.py` either
+4. Show near misses on the watch list. The rules in `findings.py` either
    trigger or not; in Q3 2026 freight fell 1.0% but only 0.9% the quarter
    before, so "freight down two quarters" did not trigger and the slide
    does not say how close it came (`test_freight_down_two_quarters_not_triggered_by_real_q3_2026_pattern`).
-6. Replace the half-font-size width estimate in `layout.py` with Calibri's
+5. Replace the half-font-size width estimate in `layout.py` with Calibri's
    real letter widths, so a line of wide capitals cannot pass the fit check
    and then overflow in PowerPoint.

@@ -70,7 +70,7 @@ def test_sections_come_last_in_order():
     heads = re.findall(r"^## (.+)$", README, re.M)
     assert heads[-3:] == ["Limitations", "What I learned", "Next steps"]
     assert len(_items("What I learned")) == 6
-    assert len(_items("Next steps")) == 6
+    assert len(_items("Next steps")) == 5
 
 
 @pytest.mark.parametrize("title", SECTIONS)
