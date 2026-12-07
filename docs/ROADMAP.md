@@ -34,8 +34,8 @@ per item, in this order.
 
 14. Real slide screenshots rendered with headless LibreOffice (done).
 15. Results measured on the real data for the full seven-slide deck (done).
-16. Updated architecture diagram.
-17. CHANGELOG.md with version headings.
+16. Updated architecture diagram (done).
+17. CHANGELOG.md with version headings (done).
 18. CI badge in the README.
 19. "What I learned" and "Next steps" sections.
 20. v1.0.0 release.
