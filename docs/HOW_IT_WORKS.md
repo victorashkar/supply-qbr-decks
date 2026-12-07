@@ -321,6 +321,14 @@ kept as a record; the layout of that file is described in
 `docs/verify-report.schema.json`. Every push runs this for the four example
 decks and keeps the four reports with the CI run.
 
+The small "CI" badge at the top of the README is a live traffic light
+for this. GitHub draws it from the most recent run of
+`.github/workflows/ci.yml` on the main branch: green ("passing") means the
+tests, the dbt checks, the verification of all four example decks, the
+Docker run and the slide pictures all succeeded on the latest merged
+change; red ("failing") means at least one of them did not. Clicking it
+opens the list of those runs.
+
 ## Will the words fit on the slide?
 
 A correct number can still make a bad slide. PowerPoint does not complain
