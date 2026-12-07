@@ -10,6 +10,10 @@ makes a release; until then 0.1.0 is the version in `pyproject.toml`.
 
 ## [Unreleased]
 ### Changed
+- The README starts with a CI status badge for `.github/workflows/ci.yml`
+  on the main branch, linking to that workflow's runs on main;
+  `tests/test_ci_badge.py` checks the badge URL, branch, workflow file and
+  repository. ([#38])
 - The README architecture diagram now shows the three dbt models and their
   tests, the seven slide builders, the verify JSON report and the Docker
   image, and the module table lists every file in `src/` (18), the dbt
@@ -151,6 +155,7 @@ commit e392319).
 
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...HEAD
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#38]: https://github.com/victorashkar/supply-qbr-decks/pull/38
 [#37]: https://github.com/victorashkar/supply-qbr-decks/pull/37
 [#36]: https://github.com/victorashkar/supply-qbr-decks/pull/36
 [#35]: https://github.com/victorashkar/supply-qbr-decks/pull/35
