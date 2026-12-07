@@ -522,6 +522,16 @@ ratio up two quarters in Q2 2023, and nothing in Q3 2025. The Q2 2023 rise
 in Q1 2023 is exactly 0.01, the threshold itself; the rule says "+0.01 or
 more", so it counts.
 
+The same four quarters side by side, with the level and both changes for
+every indicator, are in [quarter-comparison.md](quarter-comparison.md) and
+at the top of the README. That table is not typed in: `supply-qbr compare`
+works it out from the data with the same rounding and the same watch rules
+as the slides, and a test fails if the committed copy or the README differs
+from what the command gives. Read across a row and the story is plain:
+pressure went from 4.23 (Q4 2021) to -1.32 (Q2 2023) to about zero (Q3
+2025) and back to 1.18 (Q3 2026), while the all-business inventory ratio
+peaked at 1.44 in the stock-building quarter.
+
 `tests/test_artifacts.py` checks each headline against figures worked out
 by hand from the monthly file (for example Q4 2021 pressure is
 (3.923 + 4.347 + 4.426) / 3 = 4.23), checks that all four decks have the

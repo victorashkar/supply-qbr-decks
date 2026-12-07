@@ -5,8 +5,9 @@
   supply-qbr verify artifacts/supply-qbr-2026Q3.pptx [--data data/extract] [--db FILE] [--json report.json]
   supply-qbr dbt-report dbt/target/run_results.json
   supply-qbr study [--data data/extract] [--db FILE] [--out docs/threshold-study.md]
+  supply-qbr compare [--quarters 2021Q4,2023Q2,2025Q3,latest] [--data ...] [--db FILE] [--out docs/quarter-comparison.md]
 
-Without --db, build, build-all, verify and study first run `dbt build` over <data>/monthly.csv
+Without --db, build, build-all, verify, study and compare first run `dbt build` over <data>/monthly.csv
 into build/warehouse.duckdb and print how many dbt tests passed. With --db
 they read a DuckDB file that `dbt build` has already written. verify --json
 also writes the per-slide counts and errors to a JSON file.
@@ -21,6 +22,8 @@ from pathlib import Path
 from pptx import Presentation
 
 from .dbt_build import DbtBuildError, summarize_run_results
+from .compare import compare
+from .compare import report_markdown as compare_markdown
 from .content import DECK_SERIES, build_content
 from .provenance import Provenance, ProvenanceError, load_provenance
 from .render import render_deck
@@ -149,6 +152,21 @@ def cmd_study(args) -> int:
     return 0
 
 
+COMPARE_COMMAND = "supply-qbr compare --out docs/quarter-comparison.md"
+
+
+def cmd_compare(args) -> int:
+    wh, _ = _load(args.data, args.db)
+    text = compare_markdown(compare(wh, resolve_quarters(wh, args.quarters)), COMPARE_COMMAND)
+    if args.out is None:
+        print(text, end="")
+    else:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+        print(f"wrote {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="supply-qbr", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -186,6 +204,15 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("--out", type=Path, default=None,
                     help="write the Markdown report here (default: print it)")
     st.set_defaults(func=cmd_study)
+    c = sub.add_parser("compare", help="table of what the decks report for several quarters")
+    c.add_argument("--quarters", type=parse_quarter_list, default=list(EXAMPLE_QUARTERS),
+                   help="comma-separated quarters, 'latest' allowed (default: %s)" % ",".join(EXAMPLE_QUARTERS))
+    c.add_argument("--data", type=Path, default=Path("data/extract"))
+    c.add_argument("--db", type=Path, default=None,
+                   help="DuckDB file already built by dbt build (default: run dbt build first)")
+    c.add_argument("--out", type=Path, default=None,
+                   help="write the Markdown report here (default: print it)")
+    c.set_defaults(func=cmd_compare)
     args = ap.parse_args(argv)
     try:
         return args.func(args)

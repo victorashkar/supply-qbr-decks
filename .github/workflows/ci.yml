@@ -41,6 +41,10 @@ jobs:
         run: |
           supply-qbr study --db build/warehouse.duckdb --out build/threshold-study.md
           diff build/threshold-study.md docs/threshold-study.md
+      - name: Rerun the quarter comparison and compare with the committed report
+        run: |
+          supply-qbr compare --db build/warehouse.duckdb --out build/quarter-comparison.md
+          diff build/quarter-comparison.md docs/quarter-comparison.md
       - name: Upload the verify reports
         if: always()
         uses: actions/upload-artifact@v4

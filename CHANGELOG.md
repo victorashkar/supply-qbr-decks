@@ -11,6 +11,12 @@ heading, which must match the version in `pyproject.toml`.
 ## [Unreleased]
 
 ### Added
+- `supply-qbr compare`: the four example quarters side by side (new
+  orders, both inventories-to-sales ratios, freight and GSCPI with their
+  QoQ and YoY changes, the GSCPI band and the watch rules triggered),
+  committed as `docs/quarter-comparison.md`. The README now opens with
+  that table and a short reading of what each quarter showed; a test
+  fails if either copy differs from what the command gives. ([#50])
 - `supply-qbr study`: a threshold study over every quarter of the extract,
   committed as `docs/threshold-study.md`. It shows the size of normal
   quarterly moves, the up, flat and down counts and next-quarter
@@ -218,6 +224,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#50]: https://github.com/victorashkar/supply-qbr-decks/pull/50
 [#49]: https://github.com/victorashkar/supply-qbr-decks/pull/49
 [#48]: https://github.com/victorashkar/supply-qbr-decks/pull/48
 [#47]: https://github.com/victorashkar/supply-qbr-decks/pull/47
