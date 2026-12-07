@@ -86,39 +86,84 @@ does not match the data.
 
 ```mermaid
 flowchart LR
-    A[FRED CSV x4<br/>NY Fed GSCPI CSV] -->|scripts/fetch_data.py| B[data/raw/date<br/>+ manifest.json checksums]
-    B -->|parse.py| C[data/extract/monthly.csv<br/>committed]
-    C -->|dbt build<br/>dbt/models + 26 tests| D[(DuckDB file<br/>quarterly table)]
-    D --> E[findings.py<br/>threshold rules]
-    D --> F[content.py<br/>SlideContent]
-    E --> F
-    F --> G[render.py + template.py<br/>python-pptx, one master]
-    G --> H[artifacts/*.pptx]
-    H --> I[verify.py<br/>reopen and compare]
+    subgraph fetch ["Fetch (needs internet, optional)"]
+        A["FRED CSV x4<br/>NY Fed GSCPI CSV"] -->|"scripts/fetch_data.py<br/>fetch.py, parse.py"| B["data/raw/date<br/>manifest.json checksums"]
+        B --> C["data/extract/monthly.csv<br/>provenance.json (committed)"]
+    end
+    subgraph dbt ["dbt build (dbt_build.py)"]
+        S["staging/stg_monthly"] --> Q["marts/quarterly"]
+        S --> V["marts/quarter_coverage"]
+        T["26 schema and custom tests"]
+    end
+    C --> S
+    Q --> D[("build/warehouse.duckdb")]
+    V --> D
+    T -.->|"checks"| D
+    D -->|"warehouse.py<br/>one range query per series"| W["12-quarter history"]
+    W --> E["findings.py<br/>threshold rules, watch list"]
+    subgraph content ["content.py build_content: seven slide builders"]
+        S1["1 summary_slide"]
+        S2["2 demand_slide"]
+        S3["3 inventory_slide"]
+        S4["4 freight_slide"]
+        S5["5 pressure_slide"]
+        S6["6 watch_slide"]
+        S7["7 method_slide"]
+    end
+    W --> content
+    E --> content
+    C -->|"provenance.py"| S7
+    content -->|"fmt.py numbers"| G["render.py + template.py<br/>python-pptx, one master"]
+    G -->|"repro.py pins dates"| H["artifacts/supply-qbr-quarter.pptx"]
+    H --> I["verify.py + layout.py<br/>reopen and compare"]
     D --> I
+    I --> J["verify: N of N figures match"]
+    I -->|"--json"| K["report.json<br/>docs/verify-report.schema.json"]
+    H --> R["scripts/render_slides.py<br/>LibreOffice PNG and GIF"]
+    subgraph docker ["Dockerfile: python:3.12-slim, docker/constraints.txt"]
+        X["supply-qbr build --quarter latest --out /out"]
+    end
+    X -.->|"same steps, deck written to /out"| H
 ```
+
+`cli.py` drives the path from the extract onward: `supply-qbr build` runs
+`dbt build`, computes the seven slides, writes the deck and verifies it;
+`supply-qbr verify DECK --json report.json` repeats the last step on a saved
+deck and writes the per-slide counts. The `Dockerfile` runs the same
+`supply-qbr build` inside a container with pinned library versions.
 
 | Module | One job |
 |---|---|
-| `sources.py` | The five series: URL, publisher, unit, licence |
-| `parse.py` | FRED and GSCPI CSV files to (series, month, value) rows |
-| `fetch.py` | Download with checksums; write the trimmed extract and provenance |
-| `refresh.py` | Compares a fresh download with the extract: new months, revised values, newly complete quarter |
-| `provenance.py` | Read and validate `provenance.json` (dates, row count, checksums) |
-| `dbt/models/*.sql`, `dbt/models/schema.yml` | Staging and quarterly rollup models and their schema tests |
+| `src/supply_qbr/__init__.py` | Package description and version number |
+| `src/supply_qbr/__main__.py` | Lets `python -m supply_qbr` run the same commands as `supply-qbr` |
+| `src/supply_qbr/sources.py` | The five series: URL, publisher, unit, licence |
+| `src/supply_qbr/parse.py` | FRED and GSCPI CSV files to (series, month, value) rows |
+| `src/supply_qbr/fetch.py` | Download with checksums; write the trimmed extract and provenance |
+| `src/supply_qbr/refresh.py` | Compares a fresh download with the extract: new months, revised values, newly complete quarter |
+| `src/supply_qbr/provenance.py` | Read and validate `provenance.json` (dates, row count, checksums) |
+| `dbt/models/staging/stg_monthly.sql` | Types the committed extract: one row per series and month, nothing cleaned |
+| `dbt/models/marts/quarterly.sql` | Quarter average, change on the previous quarter and on a year earlier, complete quarters only |
+| `dbt/models/marts/quarter_coverage.sql` | How many months each quarter has, so an incomplete quarter can be named |
+| `dbt/models/schema.yml` | The schema tests on those three models |
 | `dbt/tests/generic/*.sql` | Custom tests: unique column pairs, range per series, three months per quarter |
-| `dbt_build.py` | Runs `dbt build` and counts models built and dbt tests passed |
-| `warehouse.py` | Reads the dbt-built DuckDB file, one query per series for a chart's history; refuses gaps and incomplete quarters |
-| `fmt.py` | The only place numbers are rounded and formatted for slides |
-| `findings.py` | Rules and thresholds that produce the sentences and the watch list |
-| `content.py` | What each slide says and shows, as plain data |
-| `template.py` | The 16:9 slide master, layout and fixed regions |
-| `render.py` | Draws content as native charts, tables, text and notes |
-| `repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
-| `layout.py` | Character budgets from font and box size; shapes on the slide and not overlapping |
-| `verify.py` | Reopens a saved deck and checks it against the data and the layout |
-| `cli.py` | `supply-qbr build`, `build-all`, `verify` and `dbt-report` |
+| `src/supply_qbr/dbt_build.py` | Runs `dbt build` and counts models built and dbt tests passed |
+| `src/supply_qbr/warehouse.py` | Reads the dbt-built DuckDB file, one query per series for a chart's history; refuses gaps and incomplete quarters |
+| `src/supply_qbr/fmt.py` | The only place numbers are rounded and formatted for slides |
+| `src/supply_qbr/findings.py` | Rules and thresholds that produce the sentences and the watch list |
+| `src/supply_qbr/content.py` | What each slide says and shows, as plain data: `summary_slide`, `demand_slide`, `inventory_slide`, `freight_slide`, `pressure_slide`, `watch_slide`, `method_slide`, joined by `build_content` |
+| `src/supply_qbr/template.py` | The 16:9 slide master, layout and fixed regions |
+| `src/supply_qbr/render.py` | Draws content as native charts, tables, text and notes |
+| `src/supply_qbr/repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
+| `src/supply_qbr/layout.py` | Character budgets from font and box size; shapes on the slide and not overlapping |
+| `src/supply_qbr/verify.py` | Reopens a saved deck and checks it against the data and the layout; writes the JSON report |
+| `src/supply_qbr/cli.py` | `supply-qbr build`, `build-all`, `verify` (with `--json`) and `dbt-report` |
+| `docs/verify-report.schema.json` | JSON Schema of the file `supply-qbr verify --json` writes |
+| `scripts/fetch_data.py` | Command-line wrapper for `fetch.py` and, with `--check`, `refresh.py` |
 | `scripts/render_slides.py` | Draws the latest committed deck as PNG and GIF with headless LibreOffice |
+| `scripts/capture_terminal.py` | Runs the build and verify commands and saves their output as `docs/verify-output.svg` |
+| `benchmarks/bench.py` | Times each stage and counts figures per slide for the Results section |
+| `Dockerfile`, `docker/constraints.txt` | One-command build and verify with the library versions the committed decks were made with |
+| `docker/render.Dockerfile` | LibreOffice, poppler and Carlito for `scripts/render_slides.py` |
 
 ## Results
 
@@ -309,7 +354,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 198 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 205 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
