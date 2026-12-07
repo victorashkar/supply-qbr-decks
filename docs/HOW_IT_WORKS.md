@@ -184,6 +184,46 @@ The summary slide's headline joins short versions of the orders, inventory
 and pressure findings, for example: "Q3 2026: new orders up 1.2%, inventory
 ratio flat at 1.35, supply chain pressure high at 1.18".
 
+### Why these cutoffs? The threshold study
+
+A cutoff decides when a change is big enough to talk about. Set it too
+low and every wobble becomes a "rise"; set it too high and the deck says
+"flat" while things move. `supply-qbr study` looks at all 34 quarters in
+the extract that have a previous quarter and writes
+[threshold-study.md](threshold-study.md). It asks three plain questions.
+
+1. **How big is a normal quarter's move?** Sort the 34 changes by size,
+   ignoring the sign, and read off the middle one (the median) and the
+   one a quarter of the way up (the 25th percentile). For new orders the
+   1 percent cutoff sits near the 25th percentile (0.95%), so roughly the
+   quietest quarter in four is called flat. For freight it sits at the
+   median (0.99%), so half the quarters are flat.
+2. **Is the cutoff finer than the data?** The inventories-to-sales ratio
+   is published with two decimals (1.35, 1.36). A quarter average of three
+   such months can only move in steps of 0.01 / 3, about 0.0033. A 0.01
+   cutoff needs three of those steps, so a single month ticking up by 0.01
+   is not called a rise.
+3. **Does a move tend to continue?** For each quarter that moved, look at
+   the next quarter: did it move the same way? Compare that with chance,
+   meaning what you would expect if each quarter's direction were picked
+   at random with the same number of ups, flats and downs. For example, at
+   1 percent new orders were up 17 times, flat 9 and down 8 in 34
+   quarters; chance gives (17 x 17 + 8 x 8) / (34 x 25) = 42%. The data
+   gives 15 of 24, or 62%, so a new orders move is a fair hint about the
+   next quarter. Freight gives 3 of 15 (20%) against 24% by chance: a
+   freight move says nothing about the next one, which is why "freight
+   down two quarters" fired only in early 2020.
+
+It also reruns the four watch rules on every quarter with all the cutoffs
+halved and doubled, so you can see how touchy each rule is (stock building
+as orders fall fires 6, 4 and 1 times). The GSCPI band is different: the
+New York Fed already scales the index so 1.0 is one standard deviation of
+its history since 1997, but 2018 to 2026 was an unusual stretch, and 13 of
+the 35 quarters in the extract are above +1.0.
+
+The study describes the cutoffs; it does not change them, and 34 quarters
+with a pandemic in them is a small sample.
+
 ## The slides
 
 Every slide uses the same slide master (16:9, one layout called

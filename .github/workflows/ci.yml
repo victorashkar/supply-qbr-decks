@@ -37,6 +37,10 @@ jobs:
             supply-qbr verify "$deck" --db build/warehouse.duckdb --json "build/verify/$name.json" || status=1
           done
           exit $status
+      - name: Rerun the threshold study and compare with the committed report
+        run: |
+          supply-qbr study --db build/warehouse.duckdb --out build/threshold-study.md
+          diff build/threshold-study.md docs/threshold-study.md
       - name: Upload the verify reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -88,7 +88,8 @@ Quarters each rule fires on at the cutoffs used:
 ## 4. GSCPI pressure bands
 
 The GSCPI is published in standard deviations from its average since
-1998, so +1.0 and -1.0 are one standard deviation by construction.
+September 1997, so +1.0 and -1.0 are one standard deviation of that
+whole history by construction.
 Over the 35 quarters in the extract (Q1 2018 to
 Q3 2026) the quarter average has mean 0.81 and
 standard deviation 1.32.

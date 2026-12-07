@@ -11,6 +11,13 @@ heading, which must match the version in `pyproject.toml`.
 ## [Unreleased]
 
 ### Added
+- `supply-qbr study`: a threshold study over every quarter of the extract,
+  committed as `docs/threshold-study.md`. It shows the size of normal
+  quarterly moves, the up, flat and down counts and next-quarter
+  persistence at four candidate cutoffs per series, the watch rules at
+  half and twice the cutoffs, and the GSCPI band counts. The README and
+  `docs/HOW_IT_WORKS.md` explain what it says about each cutoff, including
+  that freight moves at 1 percent do not persist more than chance. ([#49])
 - Tamper tests that put the fault into content generation instead of the
   saved file (QoQ and YoY columns swapped, a wrong value, one ratio's rows
   for another, swapped row labels) and check that verify fails. Two more
@@ -211,6 +218,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#49]: https://github.com/victorashkar/supply-qbr-decks/pull/49
 [#48]: https://github.com/victorashkar/supply-qbr-decks/pull/48
 [#47]: https://github.com/victorashkar/supply-qbr-decks/pull/47
 [#40]: https://github.com/victorashkar/supply-qbr-decks/pull/40
