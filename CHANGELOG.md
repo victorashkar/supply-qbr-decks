@@ -11,6 +11,14 @@ heading, which must match the version in `pyproject.toml`.
 ## [Unreleased]
 
 ### Added
+- `docs/WORKED_EXAMPLE.md`: the inventory slide of the Q3 2026 deck
+  checked by hand. All 35 of its figures are worked out from the rows of
+  `monthly.csv` (averages, changes in points, rounding once, the 0.01 rule
+  behind the headline, the 24 chart points), with the +1.2% new orders
+  change and the verify output for a hand-edited cell. Linked from the
+  README and `docs/HOW_IT_WORKS.md`; `tests/test_worked_example.py` checks
+  every number in it against the data and the deck, and the suite is now
+  310 tests. ([#55])
 - `supply-qbr compare`: the four example quarters side by side (new
   orders, both inventories-to-sales ratios, freight and GSCPI with their
   QoQ and YoY changes, the GSCPI band and the watch rules triggered),
@@ -253,6 +261,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#55]: https://github.com/victorashkar/supply-qbr-decks/pull/55
 [#54]: https://github.com/victorashkar/supply-qbr-decks/pull/54
 [#53]: https://github.com/victorashkar/supply-qbr-decks/pull/53
 [#52]: https://github.com/victorashkar/supply-qbr-decks/pull/52
