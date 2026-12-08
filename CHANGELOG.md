@@ -32,6 +32,17 @@ heading, which must match the version in `pyproject.toml`.
   and `docs/HOW_IT_WORKS.md` now say which figures are checked against
   what, and break the 671 checked figures down by kind. ([#48])
 
+### Changed
+- The verifier is split from one 729-line `verify.py` into the package
+  `src/supply_qbr/verify/`: `report.py` (counts and JSON report),
+  `reading.py` (what is read from the saved file), `truth.py` (figures
+  rebuilt from DuckDB, thresholds and provenance), `checks.py` (per-slide
+  checks) and `geometry.py` (layout checks). Behaviour is unchanged: the
+  `--json` reports for the four committed decks are byte-identical before
+  and after. `truth.py` no longer reads the saved slide, and
+  `tests/test_verify_package.py` checks that it imports no python-pptx;
+  the suite is now 298 tests. ([#54])
+
 ### Removed
 - Tests that only checked repository presentation: the README badge,
   CHANGELOG layout, release-note table, README diagram and module table,
@@ -242,6 +253,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#54]: https://github.com/victorashkar/supply-qbr-decks/pull/54
 [#53]: https://github.com/victorashkar/supply-qbr-decks/pull/53
 [#52]: https://github.com/victorashkar/supply-qbr-decks/pull/52
 [#51]: https://github.com/victorashkar/supply-qbr-decks/pull/51

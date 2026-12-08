@@ -367,6 +367,14 @@ was saved correctly, not that the numbers are right. A mistake in a builder
 show up on the slide and in the content alike and still "match". The second
 check, from the database, is what catches that kind of mistake.
 
+The code keeps the two sides apart on purpose. The "what the data says"
+side lives in its own file (`src/supply_qbr/verify/truth.py`), which only
+reads the database, the thresholds and the download record and is not
+allowed to open the deck at all; a test fails if it ever imports the
+PowerPoint library. Reading the saved file, comparing the two, and adding
+up the score are each in separate files next to it. That way the answer key
+cannot be copied from the exam it is marking.
+
 The tests make such mistakes on purpose, inside the slide builders rather
 than in the saved file (`tests/test_verify_tamper.py`): the builders are
 handed data with the quarter-on-quarter and year-on-year columns swapped,

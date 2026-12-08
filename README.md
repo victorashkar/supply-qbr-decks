@@ -133,7 +133,7 @@ values the data gives for that slide.
    then drawn with python-pptx on one slide master.
 5. **Verify**: the saved file is reopened and checked twice over. First
    against the content of step 4, which catches a hand edit to the saved
-   file. Then against values `verify.py` works out on its own from DuckDB,
+   file. Then against values `verify/truth.py` works out on its own from DuckDB,
    the thresholds and provenance, without `content.py`, which catches a
    wrong number that step 4 itself produced:
    - chart points are read back from the chart XML and compared with the
@@ -207,7 +207,7 @@ flowchart LR
     C -->|"provenance.py"| S7
     content -->|"fmt.py numbers"| G["render.py + template.py<br/>python-pptx, one master"]
     G -->|"repro.py pins dates"| H["artifacts/supply-qbr-quarter.pptx"]
-    H --> I["verify.py + layout.py<br/>reopen and compare"]
+    H --> I["verify/ + layout.py<br/>reopen and compare"]
     D --> I
     I --> J["verify: N of N figures match"]
     I -->|"--json"| K["report.json<br/>docs/verify-report.schema.json"]
@@ -249,7 +249,7 @@ deck and writes the per-slide counts. The `Dockerfile` runs the same
 | `src/supply_qbr/render.py` | Draws content as native charts, tables, text and notes |
 | `src/supply_qbr/repro.py` | Pins zip entry times and chart workbook dates so a rebuild gives the same bytes |
 | `src/supply_qbr/layout.py` | Character budgets from font and box size; shapes on the slide and not overlapping |
-| `src/supply_qbr/verify.py` | Reopens a saved deck and checks it against the data and the layout; writes the JSON report |
+| `src/supply_qbr/verify/` | Reopens a saved deck and checks it against the data and the layout; writes the JSON report. `__init__.py` runs `verify_deck`; `truth.py` rebuilds the figures from DuckDB, thresholds and provenance without opening the deck; `reading.py` reads shapes, text and chart XML; `checks.py` holds the per-slide checks; `geometry.py` the layout checks; `report.py` the counts and JSON |
 | `src/supply_qbr/cli.py` | `supply-qbr build`, `build-all`, `verify` (with `--json`), `dbt-report` and `study` |
 | `docs/verify-report.schema.json` | JSON Schema of the file `supply-qbr verify --json` writes |
 | `scripts/fetch_data.py` | Command-line wrapper for `fetch.py` and, with `--check`, `refresh.py` |
@@ -501,7 +501,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 268 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 298 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -645,10 +645,10 @@ Each point names the file or test where it can be seen.
   `CategoryChartData`; the saved deck keeps them as the cached `<c:val>`
   points of each series in `ppt/charts/`, next to an embedded workbook in
   `ppt/embeddings/` that Edit Data opens
-  (`test_chart_is_native_with_embedded_workbook`). `verify.py` reads the
+  (`test_chart_is_native_with_embedded_workbook`). `verify/checks.py` reads the
   points back through python-pptx and compares them with DuckDB. python-pptx
   has no property for "which point is highlighted", so `accent_points` in
-  `verify.py` looks for the accent colour inside the `<c:dPt>` elements of
+  `verify/reading.py` looks for the accent colour inside the `<c:dPt>` elements of
   each series; colouring a second column in the accent colour is then caught
   (`test_demand_highlight_moved_is_caught`).
 - **Reference lines belong in the chart data, not on top of it.** The
@@ -672,7 +672,7 @@ Each point names the file or test where it can be seen.
   slide can lose it. `tests/test_template.py` checks the single 16:9 layout,
   that the label sits on the master and on no slide, and that shape ids are
   unique. The verifier reads the headline size back from the master
-  (`master_title_size` in `verify.py`) to estimate whether text fits.
+  (`master_title_size` in `verify/geometry.py`) to estimate whether text fits.
 - **Why verify the saved file against the data.** A deck is edited by
   hand, copied forward and reopened weeks later; building it carefully
   says nothing about the file someone opens. `tests/test_render_verify.py`,
@@ -708,8 +708,8 @@ Each point names the file or test where it can be seen.
    `supply-qbr build-all` and rerun `scripts/render_slides.py`.
 2. Move the pressure chart's quarter labels off the zero line by setting the
    category axis tick labels to the low position in `_chart` in
-   `render.py`, and add a check to `verify.py` that reads that setting back.
-3. Also compare the embedded workbook with the data. `verify.py` reads the
+   `render.py`, and add a check to `verify/checks.py` that reads that setting back.
+3. Also compare the embedded workbook with the data. `verify/checks.py` reads the
    cached `<c:val>` points; the workbook in `ppt/embeddings/` that Edit
    Data opens is only touched by `repro.py` to pin its dates.
 4. Show near misses on the watch list. The rules in `findings.py` either
