@@ -107,7 +107,7 @@ slide is drawn" below. The deck builder only reads that file.
    as a percent that is -3,636.7%, a "fall". From Q1 2023 (-0.11) to Q2 2023
    (-1.32) pressure eased by 1.21 points, but as a percent that is +1,065.5%,
    a "rise". The README's "What I learned" section and
-   `tests/test_learned.py` work both out from the monthly numbers.
+   `tests/test_gscpi_points.py` work both out from the monthly numbers.
 
 These steps are checked by hand-worked examples in `tests/test_warehouse.py`
 (run against the database dbt builds)

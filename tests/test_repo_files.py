@@ -1,10 +1,11 @@
-"""Per-user and tool metadata files stay out of the repository.
+"""Repository configuration: local-only files stay untracked and CI runs on every change.
 
 dbt writes dbt/.user.yml (an anonymous per-user ID) into the profiles folder
 on every run, and jobmax_project.json is local tool metadata. Neither is part
 of the project, so neither may be tracked and both must be ignored."""
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -36,3 +37,12 @@ def test_local_file_is_ignored(path):
     if result.returncode == 128:
         pytest.skip("not a git checkout")
     assert result.returncode == 0, f"{path} is not in .gitignore"
+
+
+def test_ci_runs_on_every_push_and_pull_request():
+    """CI is what rebuilds and verifies the decks, so it must run on both
+    triggers, with no branch filter that would let a push go unchecked."""
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    on_block = workflow.split("\non:\n", 1)[1].split("\njobs:", 1)[0]
+    assert re.findall(r"^  ([a-z_]+):", on_block, flags=re.M) == ["push", "pull_request"]
+    assert "branches" not in on_block

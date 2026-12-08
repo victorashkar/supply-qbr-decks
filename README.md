@@ -501,7 +501,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 282 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 251 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -696,7 +696,7 @@ Each point names the file or test where it can be seen.
   as a percent that is +1,065.5%, which reads as a large rise although
   pressure eased. In `artifacts/supply-qbr-2026Q3.pptx` it went from -0.03
   a year earlier to 1.18, shown as +1.21 points; as a percent that is
-  -3,636.7%, a fall, although pressure rose. `tests/test_learned.py` redoes
+  -3,636.7%, a fall, although pressure rose. `tests/test_gscpi_points.py` redoes
   both by hand from `data/extract/monthly.csv`.
 
 ## Next steps
