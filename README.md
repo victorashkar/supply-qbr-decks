@@ -696,7 +696,7 @@ Each point names the file or test where it can be seen.
   as a percent that is +1,065.5%, which reads as a large rise although
   pressure eased. In `artifacts/supply-qbr-2026Q3.pptx` it went from -0.03
   a year earlier to 1.18, shown as +1.21 points; as a percent that is
-  -3,636.7%, a fall, although pressure rose. `tests/test_learned.py` redoes
+  -3,636.7%, a fall, although pressure rose. `tests/test_gscpi_points.py` redoes
   both by hand from `data/extract/monthly.csv`.
 
 ## Next steps
