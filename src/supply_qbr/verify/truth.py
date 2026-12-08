@@ -10,12 +10,14 @@ both sides format through fmt.py.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from .. import fmt
 from ..content import DECK_SERIES, SlideContent
 from ..findings import THRESHOLDS, WATCH_RULES
 from ..provenance import Provenance
 from ..warehouse import IncompleteQuarterError, Warehouse, quarter_label, shift_quarter
-from .reading import bare, find_shape
+from .reading import bare
 
 # Series whose values may appear in each slide's text.
 SLIDE_SERIES = {
@@ -97,9 +99,18 @@ def data_figures(wh: Warehouse, series_id: str, quarter: str) -> set[str]:
 
 
 def independent_text_figures(
-    slide, content: SlideContent, wh: Warehouse, quarter: str, prov: Provenance | None
+    content: SlideContent,
+    wh: Warehouse,
+    quarter: str,
+    prov: Provenance | None,
+    watch_series: Iterable[str] = (),
 ) -> set[str]:
-    """The numbers this slide's text may show, from data, rules and provenance."""
+    """The numbers this slide's text may show, from data, rules and provenance.
+
+    `watch_series` is the series code of each row in the saved watch table;
+    the watch slide's text may count how many different series were hit.
+    Nothing here opens the deck: the caller reads those codes out of it.
+    """
     out: set[str] = set()
     if prov is not None:
         out.add(prov.retrieved)
@@ -112,10 +123,7 @@ def independent_text_figures(
         out |= {fmt.signed(high, 1), fmt.signed(low, 1), str(n)}
         out |= {str(sum(v > high for v in values)), str(sum(v < low for v in values))}
     if content.key == "watch":
-        shape = find_shape(slide, "Table")
-        rows = range(1, len(shape.table.rows)) if shape is not None and shape.has_table else []
-        hit = {shape.table.cell(r, 0).text for r in rows}
-        out |= {str(len(hit)), str(len(WATCH_RULES))}
+        out |= {str(len(set(watch_series))), str(len(WATCH_RULES))}
         out |= {
             fmt.signed(THRESHOLDS["ratio_move"], 2),
             fmt.pct(-THRESHOLDS["level_move_pct"]),

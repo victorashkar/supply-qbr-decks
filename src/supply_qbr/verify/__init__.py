@@ -83,7 +83,7 @@ from .checks import (
     check_watch,
 )
 from .geometry import check_layout, master_title_size
-from .reading import accent_points, number_tokens
+from .reading import accent_points, first_column, number_tokens
 from .report import CELL, POINT, REPORT_SCHEMA_VERSION, TEXT, DeckReport, SlideReport, percent
 from .truth import (
     change_of,
@@ -138,7 +138,8 @@ def verify_deck(
         pictures = [s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]
         if pictures:
             rep.errors.append(f"slide {i}: {len(pictures)} picture shapes")
-        data = independent_text_figures(slide, content, wh, deck.quarter, prov)
+        watch_series = first_column(slide, "Table") if content.key == "watch" else []
+        data = independent_text_figures(content, wh, deck.quarter, prov, watch_series)
         check_text(rep, slide, content, data)
         check_table(rep, slide, content, wh, deck.quarter)
         check_chart(rep, slide, content, wh, deck.quarter)

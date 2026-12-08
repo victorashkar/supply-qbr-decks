@@ -1,5 +1,6 @@
 """Reading things back out of a saved slide: shapes by name, their text,
-the number tokens in that text, and the highlighted points in chart XML."""
+a table's row labels, the number tokens in text, and the highlighted points
+in chart XML."""
 
 from __future__ import annotations
 
@@ -34,6 +35,16 @@ def find_shape(slide, name):
 def text_of(slide, name) -> str | None:
     shape = find_shape(slide, name)
     return None if shape is None else shape.text_frame.text
+
+
+def first_column(slide, name) -> list[str]:
+    """Text of the first cell of every body row of the named table, or an
+    empty list when the slide has no such table."""
+    shape = find_shape(slide, name)
+    if shape is None or not shape.has_table:
+        return []
+    table = shape.table
+    return [table.cell(r, 0).text for r in range(1, len(table.rows))]
 
 
 def accent_points(series) -> list[int]:
