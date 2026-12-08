@@ -45,6 +45,12 @@ heading, which must match the version in `pyproject.toml`.
   and a test fails if either is committed again. ([#51])
 
 ### Fixed
+- A malformed raw download now stops `fetch_data.py` with an error that
+  names the series and line: an empty file (was a bare `StopIteration`),
+  a line cut off before its value (was an `IndexError`), a `nan` or `inf`
+  value (was accepted), or a second value for one month (was kept, and
+  the `--check` report silently used the last one). A trailing empty
+  column in the GSCPI header is ignored. ([#53])
 - The verifier no longer takes the content objects' word for the numbers:
   each numeric cell of the five indicator tables is rebuilt from DuckDB
   quarter averages using its row label and column header, and each number
@@ -236,6 +242,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#53]: https://github.com/victorashkar/supply-qbr-decks/pull/53
 [#52]: https://github.com/victorashkar/supply-qbr-decks/pull/52
 [#51]: https://github.com/victorashkar/supply-qbr-decks/pull/51
 [#50]: https://github.com/victorashkar/supply-qbr-decks/pull/50
