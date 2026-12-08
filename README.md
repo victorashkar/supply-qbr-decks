@@ -501,7 +501,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 282 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 251 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history

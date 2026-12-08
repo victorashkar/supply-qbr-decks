@@ -33,6 +33,13 @@ heading, which must match the version in `pyproject.toml`.
   what, and break the 671 checked figures down by kind. ([#48])
 
 ### Removed
+- Tests that only checked repository presentation: the README badge,
+  CHANGELOG layout, release-note table, README diagram and module table,
+  and README section wording (`test_ci_badge.py`, `test_changelog.py`,
+  `test_release.py`, `test_docs.py`, `test_learned.py`). The GSCPI
+  points-versus-percent checks moved to `tests/test_gscpi_points.py` and
+  the CI trigger check to `tests/test_repo_files.py`; the suite is now
+  251 tests. ([#52])
 - `dbt/.user.yml` (dbt's per-user anonymous ID) and `jobmax_project.json`
   (local tool metadata) are no longer tracked; both are in `.gitignore`
   and a test fails if either is committed again. ([#51])
@@ -229,6 +236,7 @@ commit e392319).
 [Unreleased]: https://github.com/victorashkar/supply-qbr-decks/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/victorashkar/supply-qbr-decks/compare/e392319...v1.0.0
 [0.1.0]: https://github.com/victorashkar/supply-qbr-decks/tree/e392319
+[#52]: https://github.com/victorashkar/supply-qbr-decks/pull/52
 [#51]: https://github.com/victorashkar/supply-qbr-decks/pull/51
 [#50]: https://github.com/victorashkar/supply-qbr-decks/pull/50
 [#49]: https://github.com/victorashkar/supply-qbr-decks/pull/49
