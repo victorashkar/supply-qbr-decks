@@ -2,6 +2,8 @@
 
 This page explains the project for someone who knows business but not
 programming. Every claim here is something the code does and the tests check.
+[WORKED_EXAMPLE.md](WORKED_EXAMPLE.md) follows the same method with real
+numbers for one slide, so each figure can be checked with a calculator.
 
 ## The question the deck answers
 

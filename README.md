@@ -501,7 +501,7 @@ Requires Python 3.10 or newer.
 ```
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                                   # 298 tests, offline (1 skipped without LibreOffice)
+pytest -q                                   # 310 tests, offline (1 skipped without LibreOffice)
 supply-qbr build --quarter latest           # runs dbt build, writes artifacts/supply-qbr-<quarter>.pptx and verifies it
 supply-qbr build-all                        # one dbt build, then the four example decks in artifacts/
 supply-qbr build-all --quarters 2020Q4,latest   # 2020Q4 is the earliest with 12 quarters of chart history
@@ -587,6 +587,12 @@ freight and pressure line charts are native charts (the pressure chart's
 dashed +1.0 and -1.0 lines are two more series in the same sheet) (right-click, Edit Data opens the embedded
 sheet) and the notes pane holds the calculation for every slide. How each indicator and calculation works is
 explained in plain language in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
+[docs/WORKED_EXAMPLE.md](docs/WORKED_EXAMPLE.md) checks one slide by hand:
+it takes the inventory slide of the Q3 2026 deck and works out all 35 of
+its figures (8 table cells, 24 chart points, 3 numbers in text) from the
+rows of `data/extract/monthly.csv`, with the rounding and the threshold
+rule behind the headline, then shows what verify prints when one cell is
+edited by hand.
 
 ## Limitations
 
