@@ -29,6 +29,10 @@ python scripts/fetch_data.py
    from 2018-01 onward. The result is written to `data/extract/monthly.csv`
    (one row per series and month) with `data/extract/provenance.json`. Both
    are committed, so tests and deck builds run offline.
+   A file that looks damaged stops the run with an error naming the series
+   and line: an empty file, a line cut off before its value, a value that
+   is not a finite number, or two values for the same month. Blank lines
+   and the publishers' missing markers (`.`, `#N/A`) are skipped.
 
 To rebuild the extract from a raw folder you already have:
 `python scripts/fetch_data.py --offline data/raw/2026-12-06`.
